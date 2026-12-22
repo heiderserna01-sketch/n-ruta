@@ -1,5 +1,5 @@
 'use strict';
-// Puente con la app Android. En el navegador Nativo.app es false y no hace nada.
+// Puente con la app (Android e iPhone). En el navegador Nativo.app es false y no hace nada.
 const Nativo = (() => {
   const cap = window.Capacitor;
   const app = Boolean(cap?.isNativePlatform?.());
@@ -8,6 +8,7 @@ const Nativo = (() => {
 
   return {
     app,
+    ios: app && cap.getPlatform() === 'ios',
     rastreo: Rastreo,
     // La vista web de Android no trae voz ni mantiene la pantalla encendida.
     hablar: (texto) => sinError(TextToSpeech?.speak({ text: texto, lang: 'es-US', category: 'playback' })),

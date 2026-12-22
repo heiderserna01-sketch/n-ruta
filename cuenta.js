@@ -38,7 +38,7 @@ const Ubicacion = (() => {
   const avisar = (fondo) => {
     enFondo = fondo;
     $('turno-abierto-aviso').textContent = fondo
-      ? 'Puedes apagar la pantalla o usar Waze: la ubicación sigue activa mientras veas el aviso de N-ruta en las notificaciones.'
+      ? `Puedes apagar la pantalla o usar Waze: la ubicación sigue activa mientras ${Nativo.ios ? 'no cierres N-ruta deslizándola' : 'veas el aviso de N-ruta en las notificaciones'}.`
       : avisoWeb;
   };
 
@@ -89,7 +89,7 @@ const Ubicacion = (() => {
     decir(mensaje || 'Fuera de turno tu empresa no ve dónde estás.');
   }
 
-  // App Android: el servicio sigue enviando con la pantalla apagada o con Waze al frente.
+  // En la app: el envío nativo sigue enviando con la pantalla apagada o con Waze al frente.
   async function empezarEnApp() {
     if (ocupada) return;
     ocupada = true;
