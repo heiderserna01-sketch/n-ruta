@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f3d3e">
+  <title>N-ruta · Rutas para mensajeros</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>N-<span>ruta</span></h1>
+    <p id="quien">Pega tus direcciones y sal a repartir</p>
+    <nav id="menu" hidden></nav>
+  </header>
+
+  <section id="acceso" class="centrado" hidden>
+    <form id="form-entrar" class="tarjeta">
+      <h2>Ingresar</h2>
+      <label>Correo <input name="correo" type="email" required autocomplete="username"></label>
+      <label>Contraseña <input name="clave" type="password" required autocomplete="current-password"></label>
+      <button>Entrar</button>
+      <button type="button" class="secundario" data-ver="form-registro">Crear una cuenta</button>
+      <p class="error" role="alert"></p>
+    </form>
+
+    <form id="form-registro" class="tarjeta" hidden>
+      <h2>Crear cuenta</h2>
+      <label>Soy
+        <select name="tipo">
+          <option value="independiente">Mensajero independiente</option>
+          <option value="empresa">Empresa (administrador)</option>
+        </select>
+      </label>
+      <div data-solo="empresa" hidden>
+        <label>Nombre de la empresa <input name="empresa"></label>
+        <label>Tipo de negocio
+          <select name="tipoEmpresa"><option value="mensajeria">Mensajería</option><option value="tienda">Tienda</option></select>
+        </label>
+      </div>
+      <label>Tu nombre <input name="nombre" required></label>
+      <label>Teléfono <input name="telefono" type="tel" required></label>
+      <label>Ciudad <input name="ciudad" required></label>
+      <label data-solo="independiente">Vehículo
+        <select name="vehiculo"><option>Moto</option><option>Carro</option><option>Bicicleta</option></select>
+      </label>
+      <label>Correo <input name="correo" type="email" required autocomplete="username"></label>
+      <label>Contraseña (mínimo 8) <input name="clave" type="password" minlength="8" required autocomplete="new-password"></label>
+      <button>Registrarme</button>
+      <button type="button" class="secundario" data-ver="form-entrar">Ya tengo cuenta</button>
+      <p class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <main id="vista-ruta" class="dos-columnas" hidden>
+    <section class="panel">
+      <div class="tarjeta" id="compartir" hidden>
+        <label class="check"><input type="checkbox" id="compartir-activo"> Compartir mi ubicación con mi empresa</label>
+        <p class="ayuda" id="compartir-estado">Apagado: tu empresa no puede ver dónde estás.</p>
+      </div>
+      <div class="tarjeta">
+        <div class="fila">
+          <label>Ciudad
+            <input id="ciudad" placeholder="Ej: Medellín" autocomplete="off">
+          </label>
+          <label>Vehículo
+            <select id="vehiculo">
+              <option value="two-wheeler">Moto</option>
+              <option value="driving">Carro</option>
+              <option value="bicycling">Bicicleta</option>
+            </select>
+          </label>
+        </div>
+
+        <label>Punto de partida
+          <input id="partida" placeholder="Dirección de salida (vacío = primera de la lista)">
+        </label>
+        <button type="button" id="gps" class="secundario">📍 Usar mi ubicación</button>
+
+        <label>Direcciones (una por línea)
+          <textarea id="direcciones" rows="7" placeholder="Carrera 43A # 1-50&#10;Calle 10 # 43E-31&#10;Calle 33 # 74-20 / Apto 301, llamar al llegar"></textarea>
+        </label>
+        <p class="ayuda">Después de <b>/</b> puedes escribir notas. También sirven coordenadas o enlaces de Google Maps.</p>
+
+        <label class="check"><input type="checkbox" id="regresar"> Regresar al punto de partida</label>
+
+        <div class="fila">
+          <button type="button" id="calcular">Crear ruta</button>
+          <button type="button" id="limpiar" class="secundario">Borrar todo</button>
+        </div>
+        <p id="estado" role="status"></p>
+      </div>
+
+      <div class="tarjeta" id="resultado" hidden>
+        <div id="resumen"></div>
+        <div id="navegar"></div>
+        <button type="button" id="reoptimizar" class="secundario">🔄 Reordenar las pendientes</button>
+        <ol id="lista"></ol>
+      </div>
+    </section>
+
+    <section id="mapa" class="mapa" aria-label="Mapa de la ruta"></section>
+  </main>
+
+  <main id="vista-equipo" class="dos-columnas" hidden>
+    <section class="panel">
+      <details class="tarjeta">
+        <summary>➕ Nuevo mensajero</summary>
+        <form id="form-mensajero">
+          <label>Nombre <input name="nombre" required></label>
+          <label>Teléfono <input name="telefono" type="tel" required></label>
+          <label>Correo <input name="correo" type="email" required autocomplete="off"></label>
+          <label>Contraseña inicial (mínimo 8) <input name="clave" minlength="8" required autocomplete="off"></label>
+          <div class="fila">
+            <label>Zona <select name="zona" data-zonas="Sin asignar"></select></label>
+            <label>Vehículo <select name="vehiculo"><option>Moto</option><option>Carro</option><option>Bicicleta</option></select></label>
+          </div>
+          <button>Crear mensajero</button>
+          <p class="error" role="alert"></p>
+        </form>
+      </details>
+      <div class="tarjeta">
+        <label>Ver zona <select id="filtro-zona" data-zonas="Todas"></select></label>
+        <div id="conteo" class="ayuda"></div>
+        <p id="equipo-estado" class="error" role="alert"></p>
+        <ul id="mensajeros" class="lista"></ul>
+      </div>
+    </section>
+    <section id="mapa-equipo" class="mapa" aria-label="Mensajeros en tiempo real"></section>
+  </main>
+
+  <main id="vista-contratos" class="centrado" hidden>
+    <details class="tarjeta" id="nueva-oferta" hidden>
+      <summary>➕ Solicitar mensajeros</summary>
+      <form id="form-oferta">
+        <label>Título <input name="titulo" required placeholder="Ej: Apoyo para entregas de diciembre"></label>
+        <label>Descripción <textarea name="descripcion" rows="3" required></textarea></label>
+        <div class="fila">
+          <label>Fecha <input name="fecha" type="date" required></label>
+          <label>Cupos <input name="cupos" type="number" min="1" max="100" value="1" required></label>
+        </div>
+        <label>Pago ofrecido <input name="pago" required placeholder="Ej: $80.000 por jornada"></label>
+        <label>Zona <select name="zona" data-zonas="Cualquiera"></select></label>
+        <button>Publicar</button>
+        <p class="error" role="alert"></p>
+      </form>
+    </details>
+    <p id="contratos-estado" class="error" role="alert"></p>
+    <div id="ofertas"></div>
+  </main>
+
+  <main id="vista-cuenta" class="centrado" hidden>
+    <form id="form-clave" class="tarjeta">
+      <h2>Cambiar contraseña</h2>
+      <label>Actual <input name="actual" type="password" required autocomplete="current-password"></label>
+      <label>Nueva (mínimo 8) <input name="nueva" type="password" minlength="8" required autocomplete="new-password"></label>
+      <button>Guardar</button>
+      <p class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+  <script src="equipo.js"></script>
+  <script src="contratos.js"></script>
+  <script src="cuenta.js"></script>
+</body>
+</html>

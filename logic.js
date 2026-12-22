@@ -1,0 +1,174 @@
+// Lógica pura de N-ruta (sin DOM ni red), usable en el navegador y en Node.
+(function (root) {
+  'use strict';
+
+  const sinTildes = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  const VIAS = {
+    calle: 'Calle', cl: 'Calle', cll: 'Calle', cle: 'Calle',
+    carrera: 'Carrera', cra: 'Carrera', cr: 'Carrera', kr: 'Carrera', kra: 'Carrera', k: 'Carrera',
+    diagonal: 'Diagonal', dg: 'Diagonal', diag: 'Diagonal',
+    transversal: 'Transversal', tv: 'Transversal', tr: 'Transversal', trans: 'Transversal',
+    avenida: 'Avenida', av: 'Avenida',
+  };
+
+  // "Calle 10 # 43E-31" -> "Calle 10 con Carrera 43E". Devuelve null si no aplica.
+  function cruce(direccion) {
+    const m = direccion.match(
+      /^\s*([a-záéíóú]+)\.?\s*(\d+\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?)\s*(?:#|n[°º]\.?|no\.)\s*(\d+\s?[a-z]?(?:\s?bis)?)\s*[-–\s]\s*\d+/i
+    );
+    if (!m) return null;
+    const via = VIAS[sinTildes(m[1])];
+    if (!via || via === 'Avenida') return null;
+    const otra = via === 'Calle' || via === 'Diagonal' ? 'Carrera' : 'Calle';
+    return `${via} ${m[2].trim()} con ${otra} ${m[3].trim()}`;
+  }
+
+  // Números de la nomenclatura: "Cra 70B # 44-08" -> ['70b', '44', '8']
+  function numeros(direccion) {
+    return (sinTildes(direccion).match(/\d+(?:[a-z](?![a-z]))?/g) || []).map((x) => x.replace(/^0+(?=\d)/, ''));
+  }
+
+  // true si el resultado del buscador conserva los mismos números y letras que se pidieron.
+  function coincide(pedida, hallada) {
+    const via = pedida.match(/^[^\d]*\d+\s?[a-z]?.*?(?:#|n[°º]|no\.)\s*\d+\s?[a-z]?\s*[-–\s]\s*\d+/i);
+    if (!via) return true;
+    const limpiar = (t) => numeros(t.replace(/(\d)\s([a-z])(?![a-z])/gi, '$1$2'));
+    const b = limpiar(hallada.split(',')[0]);
+    return limpiar(via[0]).every((x, i) => x === b[i]);
+  }
+
+  // Coordenadas escritas directamente o dentro de un enlace de Google Maps / Waze.
+  function coordenadas(texto) {
+    const n = '(-?\\d{1,3}\\.\\d{3,})';
+    const patrones = [
+      new RegExp(`!3d${n}!4d${n}`),
+      new RegExp(`[?&](?:q|ll|query|destination)=${n}(?:,|%2C)\\s*${n}`, 'i'),
+      new RegExp(`@${n},${n}`),
+      new RegExp(`^\\s*${n}\\s*[,;]\\s*${n}\\s*$`),
+    ];
+    for (const p of patrones) {
+      const m = texto.match(p);
+      if (!m) continue;
+      const lat = Number(m[1]);
+      const lng = Number(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+    return null;
+  }
+
+  function separarDirecciones(texto) {
+    return texto
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s*(?:\d{1,3}[.)]\s+|[-*•]\s+)/, '').trim())
+      .filter(Boolean);
+  }
+
+  // Distancia en línea recta, en metros.
+  function haversine(a, b) {
+    const r = Math.PI / 180;
+    const h =
+      Math.sin(((b.lat - a.lat) * r) / 2) ** 2 +
+      Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.sqrt(h));
+  }
+
+  function costoRuta(m, orden, regresar) {
+    let total = 0;
+    let previo = 0;
+    for (const i of orden) {
+      total += m[previo][i];
+      previo = i;
+    }
+    return regresar && orden.length ? total + m[previo][0] : total;
+  }
+
+  // m: matriz de costos donde el índice 0 es el punto de partida.
+  // Devuelve los índices 1..n en el orden de visita.
+  function optimizar(m, regresar) {
+    const pendientes = new Set();
+    for (let i = 1; i < m.length; i++) pendientes.add(i);
+
+    // Vecino más cercano
+    let orden = [];
+    let actual = 0;
+    while (pendientes.size) {
+      let mejor = null;
+      for (const i of pendientes) if (mejor === null || m[actual][i] < m[actual][mejor]) mejor = i;
+      orden.push(mejor);
+      pendientes.delete(mejor);
+      actual = mejor;
+    }
+    return optimizarMas(m, mejorar(m, orden, regresar), regresar);
+  }
+
+  function mejorar(m, inicial, regresar) {
+    // Invertir tramos (2-opt) y mover bloques de 1 a 3 paradas
+    let orden = inicial;
+    let costo = costoRuta(m, orden, regresar);
+    const probar = (nuevo) => {
+      const c = costoRuta(m, nuevo, regresar);
+      if (c >= costo - 1e-6) return false;
+      orden = nuevo;
+      costo = c;
+      return true;
+    };
+    let mejoro = true;
+    while (mejoro) {
+      mejoro = false;
+      for (let i = 0; i < orden.length - 1; i++) {
+        for (let j = i + 1; j < orden.length; j++) {
+          const nuevo = orden.slice();
+          nuevo.splice(i, j - i + 1, ...orden.slice(i, j + 1).reverse());
+          if (probar(nuevo)) mejoro = true;
+        }
+      }
+      for (let largo = 1; largo <= 3; largo++) {
+        for (let i = 0; i + largo <= orden.length; i++) {
+          for (let j = 0; j <= orden.length - largo; j++) {
+            if (i === j) continue;
+            const nuevo = orden.slice();
+            const bloque = nuevo.splice(i, largo);
+            nuevo.splice(j, 0, ...bloque);
+            if (probar(nuevo)) mejoro = true;
+          }
+        }
+      }
+    }
+    return orden;
+  }
+
+  // Intercambia dos tramos varias veces para escapar de soluciones "casi buenas".
+  function optimizarMas(m, base, regresar) {
+    let mejor = base;
+    let semilla = 1;
+    const azar = (max) => (semilla = (semilla * 16807) % 2147483647) % max;
+    const n = base.length;
+    const vueltas = n < 4 ? 0 : Math.max(8, Math.round(800 / n));
+    for (let v = 0; v < vueltas; v++) {
+      const [a, b, c] = [1 + azar(n - 1), 1 + azar(n - 1), 1 + azar(n - 1)].sort((x, y) => x - y);
+      const movido = [...mejor.slice(0, a), ...mejor.slice(b, c), ...mejor.slice(a, b), ...mejor.slice(c)];
+      const candidato = mejorar(m, movido, regresar);
+      if (costoRuta(m, candidato, regresar) < costoRuta(m, mejor, regresar) - 1e-6) mejor = candidato;
+    }
+    return mejor;
+  }
+
+  // Enlaces de Google Maps partidos en tramos, porque Maps limita las paradas por enlace.
+  function enlacesMaps(paradas, porTramo, modo) {
+    const p = (x) => `${x.lat.toFixed(6)},${x.lng.toFixed(6)}`;
+    const enlaces = [];
+    for (let i = 0; i < paradas.length; i += porTramo) {
+      const tramo = paradas.slice(i, i + porTramo);
+      const q = new URLSearchParams({ api: '1', travelmode: modo, destination: p(tramo[tramo.length - 1]) });
+      if (i > 0) q.set('origin', p(paradas[i - 1]));
+      if (tramo.length > 1) q.set('waypoints', tramo.slice(0, -1).map(p).join('|'));
+      enlaces.push({ desde: i + 1, hasta: i + tramo.length, url: `https://www.google.com/maps/dir/?${q}` });
+    }
+    return enlaces;
+  }
+
+  const api = { coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.NR = api;
+})(this);

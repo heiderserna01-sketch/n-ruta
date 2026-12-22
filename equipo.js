@@ -1,0 +1,120 @@
+'use strict';
+// Panel del administrador: mensajeros, zonas y mapa en tiempo real.
+
+const Equipo = (() => {
+  const SIN_SENAL = 60000;
+  let lista = [];
+  let mapa = null;
+  let capa = null;
+  let encuadrado = false;
+
+  const enLinea = (m) => m.actualizado && Date.now() - m.actualizado < SIN_SENAL;
+
+  function senal(m) {
+    if (!m.activo) return 'Desactivado';
+    if (!m.actualizado) return 'No está compartiendo ubicación';
+    const min = Math.floor((Date.now() - m.actualizado) / 60000);
+    return enLinea(m) ? 'En línea' : `Sin señal hace ${min} min`;
+  }
+
+  async function cambiar(id, datos) {
+    try {
+      await pedir('PATCH', `/api/mensajeros/${id}`, datos);
+      $('equipo-estado').textContent = '';
+    } catch (e) {
+      $('equipo-estado').textContent = e.message;
+    }
+    await cargar();
+  }
+
+  function fila(m) {
+    const li = crear('li');
+    const nombre = crear('b', m.nombre);
+    li.append(nombre, crear('span', senal(m), `etiqueta${enLinea(m) ? ' en-linea' : ''}`));
+    li.append(crear('div', `${m.vehiculo} · ${m.telefono} · ${m.correo}`, 'nota'));
+    if (m.total) li.append(crear('div', `Entregas: ${m.entregadas} de ${m.total}`, 'nota'));
+
+    const acciones = crear('div', '', 'acciones');
+    const zona = crear('select');
+    zona.setAttribute('aria-label', `Zona de ${m.nombre}`);
+    zona.append(new Option('Sin asignar', ''), ...ZONAS.map((z) => new Option(z, z)));
+    zona.value = m.zona;
+    zona.onchange = () => cambiar(m.id, { zona: zona.value });
+    acciones.append(zona);
+    if (m.actualizado && mapa) acciones.append(boton('📍 Ver', () => mapa.setView([m.lat, m.lng], 16)));
+    acciones.append(
+      boton('🔑 Nueva clave', () => {
+        const nueva = prompt(`Contraseña nueva para ${m.nombre} (mínimo 8):`);
+        if (nueva) cambiar(m.id, { clave: nueva });
+      }),
+      boton(m.activo ? 'Desactivar' : 'Activar', () => cambiar(m.id, { activo: !m.activo })),
+    );
+    li.append(acciones);
+    return li;
+  }
+
+  function pintarEquipo() {
+    const filtro = $('filtro-zona').value;
+    const visibles = lista.filter((m) => !filtro || m.zona === filtro);
+    $('conteo').textContent = `${visibles.length} mensajero(s) · ${visibles.filter(enLinea).length} en línea`;
+    // No redibujar mientras el administrador está eligiendo una zona.
+    if (!$('mensajeros').contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') {
+      $('mensajeros').replaceChildren(...visibles.map(fila));
+    }
+    if (!mapa) return;
+    capa.clearLayers();
+    const puntos = [];
+    for (const m of visibles) {
+      if (!m.actualizado || !m.activo) continue;
+      const nombre = crear('span', `${m.nombre}${m.zona ? ` · ${m.zona}` : ''}`);
+      L.marker([m.lat, m.lng], {
+        icon: L.divIcon({ className: `pin ${enLinea(m) ? 'entregada' : 'dudosa'}`, html: '🛵', iconSize: [34, 34] }),
+      }).bindTooltip(nombre, { permanent: true, direction: 'top', offset: [0, -16] }).addTo(capa);
+      puntos.push([m.lat, m.lng]);
+    }
+    if (puntos.length && !encuadrado) {
+      mapa.fitBounds(L.latLngBounds(puntos).pad(0.3), { maxZoom: 15 });
+      encuadrado = true;
+    }
+  }
+
+  async function cargar() {
+    try {
+      lista = await pedir('GET', '/api/mensajeros');
+      pintarEquipo();
+    } catch (e) {
+      $('equipo-estado').textContent = e.message;
+    }
+  }
+
+  function mostrar() {
+    if (window.L && !mapa) {
+      mapa = L.map('mapa-equipo').setView([4.6, -74.1], 6);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+      capa = L.layerGroup().addTo(mapa);
+    }
+    mapa?.invalidateSize();
+    cargar();
+  }
+
+  function iniciar() {
+    const eventos = new EventSource('/api/eventos');
+    eventos.onopen = cargar; // al reconectar se recupera lo perdido
+    eventos.onmessage = (e) => {
+      const d = JSON.parse(e.data);
+      const m = lista.find((x) => x.id === d.id);
+      if (!m) return cargar();
+      Object.assign(m, d);
+      pintarEquipo();
+    };
+    setInterval(pintarEquipo, 15000); // actualiza los "sin señal"
+    $('filtro-zona').onchange = () => { encuadrado = false; pintarEquipo(); };
+    formulario('form-mensajero', async (datos, form) => {
+      await pedir('POST', '/api/mensajeros', datos);
+      form.reset();
+      await cargar();
+    });
+  }
+
+  return { iniciar, mostrar };
+})();

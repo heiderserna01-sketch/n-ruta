@@ -1,0 +1,5 @@
+# Base de datos con cuentas y datos personales: nunca se sube
+datos/
+*.db
+node_modules/
+.env
