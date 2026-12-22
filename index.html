@@ -258,6 +258,21 @@
     <div id="progreso" class="mando-abajo"></div>
   </main>
 
+  <main id="vista-todas" class="mando" hidden>
+    <div class="mando-cabeza">
+      <div>
+        <h2>Plataforma</h2>
+        <p class="ayuda">Todas las cuentas de N-ruta: empresas con su equipo e independientes. Solo lectura.</p>
+      </div>
+      <div class="filtros">
+        <input id="plataforma-busca" type="search" placeholder="Buscar por nombre, correo, ciudad…" aria-label="Buscar cuentas" autocomplete="off">
+        <button type="button" id="plataforma-actualizar" class="secundario">Actualizar</button>
+      </div>
+    </div>
+    <p id="plataforma-estado" class="error" role="alert"></p>
+    <div id="plataforma"></div>
+  </main>
+
   <main id="vista-cuenta" class="centrado" hidden>
     <form id="form-clave" class="tarjeta">
       <h2>Cambiar contraseña</h2>
@@ -306,6 +321,7 @@
   <script src="equipo.js"></script>
   <script src="contratos.js"></script>
   <script src="progreso.js"></script>
+  <script src="plataforma.js"></script>
   <script src="animo.js"></script>
   <script src="turno.js"></script>
   <script src="cuenta.js"></script>

@@ -177,10 +177,33 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await como(LIBRE, 'delete from public.entregas');
   assert.strictEqual((await admin('select * from public.entregas')).length, 1);
 
+  // Super admin: ve todas las cuentas, pero solo si la base se lo otorgó.
+  const SUPER = U(6);
+  await db.exec(`insert into auth.users values ('${SUPER}');
+    insert into public.perfiles (id, nombre, correo, telefono, ciudad, rol) values ('${SUPER}', 'super', 's@x', '3', 'M', 'independiente');
+    insert into public.superadmins values ('${SUPER}');`);
+  const todas = (await como(SUPER, 'select public.todas_las_cuentas() as r'))[0].r;
+  assert.strictEqual(todas.empresas.length, 2);
+  assert.strictEqual(todas.empresas[0].equipo[0].rol, 'admin'); // el administrador primero
+  assert.deepStrictEqual(todas.independientes.map((i) => i.nombre).sort(), ['libre', 'super']);
+  assert.ok(todas.independientes.find((i) => i.nombre === 'super').superadmin);
+  assert.ok(!JSON.stringify(todas).includes('lat')); // nada de ubicaciones
+  for (const quien of [JEFE, MOTO, OTRO, LIBRE]) await falla(quien, 'select public.todas_las_cuentas()', /permiso/);
+  await assert.rejects(sinSesion('select public.todas_las_cuentas()'), /permission denied/);
+  await assert.rejects(sinSesion('select * from public.superadmins'), /permission denied/);
+  assert.strictEqual((await como(SUPER, 'select * from public.superadmins')).length, 1);
+  assert.strictEqual((await como(LIBRE, 'select * from public.superadmins')).length, 0);
+  await falla(LIBRE, `insert into public.superadmins values ('${LIBRE}')`, /permission denied/); // nadie se lo da solo
+  await falla(SUPER, `insert into public.superadmins values ('${LIBRE}')`, /permission denied/);
+  await db.exec(`update public.perfiles set activo = false where id = '${SUPER}'`);
+  await falla(SUPER, 'select public.todas_las_cuentas()', /permiso/); // desactivado, sin acceso
+
   // La reversa deja la base como antes, y la migración se puede volver a aplicar.
   await db.exec(leer('reversas', 'turnos.sql'));
   await como(MOTO, posicion(MOTO));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
+  await db.exec(leer('reversas', 'superadmin.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('superadmin.sql'))));
   await db.exec(leer('reversas', 'progreso.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('progreso_independiente.sql'))));
 

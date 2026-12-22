@@ -84,8 +84,14 @@ async function pedir(metodo, url, datos = {}) {
       return entrarCon(datos.correo, datos.clave);
     case 'POST salir':
       return sb.auth.signOut();
-    case 'GET yo':
-      return miPerfil();
+    case 'GET yo': {
+      const yo = await miPerfil();
+      // Solo existe la fila si la base le dio el permiso de super admin.
+      const permiso = await resultado(sb.from('superadmins').select('usuario_id').maybeSingle());
+      return { ...yo, superadmin: Boolean(permiso) };
+    }
+    case 'GET cuentas':
+      return resultado(sb.rpc('todas_las_cuentas'));
     case 'POST clave': {
       const yo = await miPerfil();
       await entrarCon(yo.correo, datos.actual).catch(() => { throw new Error('La contraseña actual no es correcta.'); });

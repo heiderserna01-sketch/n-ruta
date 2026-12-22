@@ -158,11 +158,12 @@ const Ubicacion = (() => {
   return { empezar, detener, enSegundoPlano: () => enFondo };
 })();
 
-const ICONOS = { progreso: 'tablero', tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
+const ICONOS = { todas: 'equipo', progreso: 'tablero', tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
 const VISTAS = {
   tablero: { nombre: 'Dashboard', mostrar: () => Tablero.mostrar() },
   ruta: { nombre: 'Mi ruta', mostrar: () => mapa?.invalidateSize() },
   progreso: { nombre: 'Mi progreso', mostrar: () => Progreso.mostrar() },
+  todas: { nombre: 'Plataforma', mostrar: () => Plataforma.mostrar() },
   equipo: { nombre: 'Mensajeros', mostrar: () => Equipo.mostrar() },
   contratos: { nombre: 'Contratos', mostrar: () => Contratos.mostrar() },
   cuenta: { nombre: 'Cuenta', mostrar: () => {} },
@@ -185,8 +186,10 @@ function entrar(usuario) {
   $('quien').textContent = `${usuario.nombre} · ${etiquetas[usuario.rol]}`;
   $('menu').hidden = false;
   document.body.classList.add('dentro');
+  // El super admin (permiso dado desde la base) ve además todas las cuentas, y empieza ahí.
+  const vistas = usuario.superadmin ? ['todas', ...MENU[usuario.rol]] : MENU[usuario.rol];
   $('menu').replaceChildren(
-    ...MENU[usuario.rol].map((v) => {
+    ...vistas.map((v) => {
       const b = boton(VISTAS[v].nombre, () => irA(v), ICONOS[v]);
       b.dataset.vista = v;
       return b;
@@ -208,7 +211,8 @@ function entrar(usuario) {
   Animo.iniciar(usuario);
   Historial.iniciar(usuario);
   if (usuario.rol !== 'mensajero') Contratos.iniciar(usuario);
-  irA(MENU[usuario.rol][0]);
+  if (usuario.superadmin) Plataforma.iniciar();
+  irA(vistas[0]);
 }
 
 for (const s of document.querySelectorAll('[data-zonas]')) {
