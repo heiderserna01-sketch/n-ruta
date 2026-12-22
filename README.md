@@ -2,42 +2,41 @@
 
 App web para mensajeros: pegas varias direcciones y arma la ruta.
 
+**Abrir:** https://heiderserna01-sketch.github.io/n-ruta/
+
 ## Cuentas
 
 - **Independiente:** crea rutas y se postula a contratos.
 - **Empresa o tienda (administrador):** crea mensajeros, les asigna zona (Norte, Sur, Oriente, Occidente), los ve en el mapa en tiempo real y publica solicitudes de mensajeros.
 - **Mensajero de empresa:** lo crea el administrador; hace rutas y comparte su ubicación.
 
-## Ejecutar
+## Cómo está hecha
 
-Requiere Node.js 22.13 o superior. No hay dependencias que instalar.
+- Página estática (HTML, CSS y JavaScript), publicada con GitHub Pages desde la rama `gh-pages`.
+- Supabase para cuentas, datos y tiempo real. El esquema y las reglas de acceso están en `supabase/esquema.sql`; el registro y la gestión de mensajeros, en `supabase/functions/cuentas`.
+
+Para publicar cambios: `git push origin main main:gh-pages`
+
+## Probar en tu computador
 
 ```
 node servidor.js
 ```
 
-Abre http://localhost:5173 (en Windows también sirve `iniciar.bat`).
-
-Variables opcionales: `PORT` y `HOST`. Los datos quedan en `datos/n-ruta.db`.
-
-## Abrir desde GitHub (Codespaces)
-
-[Abrir N-ruta en Codespaces](https://codespaces.new/heiderserna01-sketch/n-ruta)
-
-Arranca el servidor y abre la app en el navegador. Es para pruebas: se detiene tras un rato sin uso, y los datos se pierden si borras el codespace.
+Abre http://localhost:5173 (en Windows también sirve `iniciar.bat`). Usa la misma base de datos que la página publicada.
 
 ## Pruebas
 
 ```
-node prueba.js
-node prueba-api.js
+node prueba.js            # rutas y direcciones
+node prueba-supabase.js   # permisos; crea cuentas @prueba-nruta.co que hay que borrar después
 ```
 
-## Antes de usarlo en producción
+## Antes de usarlo con clientes
 
-- Publicarlo con `https`: sin eso el GPS no funciona en el celular. El proxy debe enviar `X-Forwarded-Proto: https`.
 - La ubicación se comparte solo mientras el mensajero la activa y tiene la app abierta. Se guarda únicamente la última posición.
 - Se tratan datos personales y ubicación: hace falta una política de tratamiento de datos (Ley 1581 de 2012) y autorización de los mensajeros.
+- El registro es abierto: no se verifica el correo ni que la empresa sea real. No hay recuperación de contraseña.
 - Los mapas, el buscador y las rutas usan servicios gratuitos (OpenStreetMap, ArcGIS, OSRM). Revisa sus condiciones antes de un uso comercial.
+- El plan gratuito de Supabase pausa el proyecto si pasa un tiempo sin uso; se reactiva desde su panel.
 - Los contratos registran un acuerdo de contacto; no reemplazan un contrato legal.
-- No hay recuperación de contraseña por correo ni verificación de las empresas que se registran.

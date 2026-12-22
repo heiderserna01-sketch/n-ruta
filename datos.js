@@ -1,0 +1,106 @@
+'use strict';
+// Conexión con Supabase. La clave "publishable" es pública por diseño: el acceso lo controlan las reglas RLS.
+
+const sb = supabase.createClient('https://sberxcciqramfewgtayg.supabase.co', 'sb_publishable_nHt5UiiZb_6HPbEbra09yw_i_1zsiRx');
+
+async function resultado(consulta) {
+  const { data, error } = await consulta;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+async function funcion(cuerpo) {
+  const { error } = await sb.functions.invoke('cuentas', { body: cuerpo });
+  if (!error) return;
+  const detalle = await error.context?.json?.().catch(() => null);
+  throw new Error(detalle?.error || 'No hay conexión con el servidor.');
+}
+
+async function miPerfil() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Inicia sesión.');
+  const perfil = await resultado(sb.from('perfiles').select('*, empresas(nombre)').eq('id', data.session.user.id).maybeSingle());
+  if (!perfil?.activo) {
+    await sb.auth.signOut();
+    throw new Error('Tu cuenta no está activa.');
+  }
+  return { ...perfil, empresa: perfil.empresas?.nombre || '' };
+}
+
+async function entrarCon(correo, clave) {
+  const { error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
+  if (error) throw new Error(error.status === 429 ? 'Demasiados intentos. Espera unos minutos.' : 'Correo o contraseña incorrectos.');
+}
+
+async function mensajeros() {
+  const yo = await miPerfil();
+  const [personas, posiciones] = await Promise.all([
+    resultado(sb.from('perfiles').select('*').eq('rol', 'mensajero').eq('empresa_id', yo.empresa_id).order('nombre')),
+    resultado(sb.from('posiciones').select('*').eq('empresa_id', yo.empresa_id)),
+  ]);
+  const porId = new Map(posiciones.map((p) => [p.usuario_id, p]));
+  return personas
+    .map((m) => {
+      const p = porId.get(m.id);
+      return p ? { ...m, ...p, actualizado: Date.parse(p.actualizado) } : m;
+    })
+    .sort((a, b) => b.activo - a.activo);
+}
+
+// Traduce las operaciones de la app a Supabase.
+async function pedir(metodo, url, datos = {}) {
+  const [, recurso, id, extra] = url.split('/').filter(Boolean);
+  const operacion = `${metodo} ${recurso}${id ? ' :id' : ''}${extra ? ` ${extra}` : ''}`;
+  switch (operacion) {
+    case 'POST registro':
+      await funcion({ ...datos, accion: 'registro' });
+      return entrarCon(datos.correo, datos.clave);
+    case 'POST entrar':
+      return entrarCon(datos.correo, datos.clave);
+    case 'POST salir':
+      return sb.auth.signOut();
+    case 'GET yo':
+      return miPerfil();
+    case 'POST clave': {
+      const yo = await miPerfil();
+      await entrarCon(yo.correo, datos.actual).catch(() => { throw new Error('La contraseña actual no es correcta.'); });
+      const { error } = await sb.auth.updateUser({ password: datos.nueva });
+      if (error) throw new Error('No se pudo cambiar. Usa una contraseña distinta, de mínimo 8 caracteres.');
+      return;
+    }
+    case 'GET mensajeros':
+      return mensajeros();
+    case 'POST mensajeros':
+      return funcion({ ...datos, accion: 'crear-mensajero' });
+    case 'PATCH mensajeros :id':
+      return funcion({ ...datos, id, accion: 'editar-mensajero' });
+    case 'POST posicion': {
+      const yo = await miPerfil();
+      return resultado(sb.from('posiciones').upsert({
+        usuario_id: yo.id, empresa_id: yo.empresa_id, lat: datos.lat, lng: datos.lng,
+        total: datos.total, entregadas: datos.entregadas, actualizado: new Date().toISOString(),
+      }));
+    }
+    case 'DELETE posicion': {
+      const yo = await miPerfil();
+      return resultado(sb.from('posiciones').delete().eq('usuario_id', yo.id));
+    }
+    case 'GET ofertas':
+      return resultado(sb.rpc('contratos'));
+    case 'POST ofertas': {
+      const yo = await miPerfil();
+      return resultado(sb.from('ofertas').insert({
+        empresa_id: yo.empresa_id, titulo: datos.titulo.trim(), descripcion: datos.descripcion.trim(),
+        zona: datos.zona, fecha: datos.fecha, pago: datos.pago.trim(), cupos: Number(datos.cupos),
+      }));
+    }
+    case 'PATCH ofertas :id':
+      return resultado(sb.from('ofertas').update({ estado: 'cerrada' }).eq('id', id));
+    case 'POST ofertas :id postular':
+      return resultado(sb.from('postulaciones').insert({ oferta_id: Number(id), mensaje: datos.mensaje?.trim() || '' }));
+    case 'PATCH postulaciones :id':
+      return resultado(sb.from('postulaciones').update({ estado: datos.estado }).eq('id', id));
+    default:
+      throw new Error(`Operación desconocida: ${operacion}`);
+  }
+}

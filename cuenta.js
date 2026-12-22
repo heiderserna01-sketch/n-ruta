@@ -3,19 +3,6 @@
 
 const ZONAS = ['Norte', 'Sur', 'Oriente', 'Occidente'];
 
-async function pedir(metodo, url, datos) {
-  const conCuerpo = metodo !== 'GET';
-  const r = await fetch(url, {
-    method: metodo,
-    headers: conCuerpo ? { 'Content-Type': 'application/json' } : {},
-    body: conCuerpo ? JSON.stringify(datos || {}) : undefined,
-    signal: AbortSignal.timeout(15000),
-  });
-  const salida = await r.json();
-  if (!r.ok) throw new Error(salida.error || `HTTP ${r.status}`);
-  return salida;
-}
-
 function formulario(id, enviar) {
   const form = $(id);
   form.onsubmit = async (e) => {

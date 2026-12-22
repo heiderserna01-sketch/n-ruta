@@ -98,17 +98,17 @@ const Equipo = (() => {
   }
 
   function iniciar() {
-    const eventos = new EventSource('/api/eventos');
-    eventos.onopen = cargar; // al reconectar se recupera lo perdido
-    eventos.onmessage = (e) => {
-      const d = JSON.parse(e.data);
-      const m = lista.find((x) => x.id === d.id);
-      if (!m) return cargar();
-      Object.assign(m, d);
-      pintarEquipo();
-    };
-    // Respaldo por si la red o el proxy no dejan pasar los eventos en tiempo real.
-    setInterval(() => { if (!$('vista-equipo').hidden && !document.hidden) cargar(); }, 10000);
+    // Cada cambio de posición llega al instante (las reglas RLS limitan a la propia empresa).
+    sb.channel('posiciones')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posiciones' }, ({ new: p }) => {
+        const m = lista.find((x) => x.id === p.usuario_id);
+        if (!m) return cargar();
+        Object.assign(m, p, { actualizado: Date.parse(p.actualizado) });
+        pintarEquipo();
+      })
+      .subscribe();
+    // Respaldo por si se corta el tiempo real; también actualiza los "sin señal".
+    setInterval(() => { if (!$('vista-equipo').hidden && !document.hidden) cargar(); }, 15000);
     $('filtro-zona').onchange = () => { encuadrado = false; pintarEquipo(); };
     formulario('form-mensajero', async (datos, form) => {
       await pedir('POST', '/api/mensajeros', datos);
