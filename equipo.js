@@ -107,7 +107,8 @@ const Equipo = (() => {
       Object.assign(m, d);
       pintarEquipo();
     };
-    setInterval(pintarEquipo, 15000); // actualiza los "sin señal"
+    // Respaldo por si la red o el proxy no dejan pasar los eventos en tiempo real.
+    setInterval(() => { if (!$('vista-equipo').hidden && !document.hidden) cargar(); }, 10000);
     $('filtro-zona').onchange = () => { encuadrado = false; pintarEquipo(); };
     formulario('form-mensajero', async (datos, form) => {
       await pedir('POST', '/api/mensajeros', datos);
