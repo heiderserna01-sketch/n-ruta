@@ -158,17 +158,18 @@ const Ubicacion = (() => {
   return { empezar, detener, enSegundoPlano: () => enFondo };
 })();
 
-const ICONOS = { tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
+const ICONOS = { progreso: 'tablero', tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
 const VISTAS = {
   tablero: { nombre: 'Dashboard', mostrar: () => Tablero.mostrar() },
   ruta: { nombre: 'Mi ruta', mostrar: () => mapa?.invalidateSize() },
+  progreso: { nombre: 'Mi progreso', mostrar: () => Progreso.mostrar() },
   equipo: { nombre: 'Mensajeros', mostrar: () => Equipo.mostrar() },
   contratos: { nombre: 'Contratos', mostrar: () => Contratos.mostrar() },
   cuenta: { nombre: 'Cuenta', mostrar: () => {} },
 };
 const MENU = {
   admin: ['tablero', 'equipo', 'contratos', 'cuenta'],
-  independiente: ['ruta', 'contratos', 'cuenta'],
+  independiente: ['ruta', 'progreso', 'contratos', 'cuenta'],
   mensajero: ['ruta', 'cuenta'],
 };
 
@@ -203,6 +204,8 @@ function entrar(usuario) {
   if (usuario.rol === 'mensajero') Turno.iniciar(usuario);
   if (usuario.rol !== 'admin') cargarRuta(usuario);
   if (usuario.rol === 'admin') { Equipo.iniciar(); Tablero.iniciar(); }
+  if (usuario.rol === 'independiente') Progreso.iniciar();
+  Animo.iniciar(usuario);
   Historial.iniciar(usuario);
   if (usuario.rol !== 'mensajero') Contratos.iniciar(usuario);
   irA(MENU[usuario.rol][0]);

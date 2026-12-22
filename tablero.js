@@ -333,6 +333,7 @@ const Tablero = (() => {
 
   return {
     iniciar,
+    indicador, columnas, seccion, // también los usa el dashboard del independiente (progreso.js)
     mostrar: cargar,
     abrirHistorial(id) {
       elegido = id;

@@ -40,6 +40,7 @@
     <symbol id="i-moto" viewBox="0 0 24 24"><circle cx="5.500" cy="17" r="3"/><circle cx="18.500" cy="17" r="3"/><path d="M8.500 17h7l-3-7H8M12.500 10h3.500l2.500 7M15 6h2.500"/></symbol>
     <symbol id="i-llave" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/></symbol>
     <symbol id="i-apagar" viewBox="0 0 24 24"><path d="M12 3v9M6.500 6.500a8 8 0 1 0 11 0"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-actualizar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 4L20 15M20 20v-5h-5"/></symbol>
   </svg>
@@ -243,6 +244,20 @@
     <div id="ofertas"></div>
   </main>
 
+  <main id="vista-progreso" class="mando progreso" hidden>
+    <div class="mando-cabeza">
+      <div>
+        <h2>Mi progreso</h2>
+        <p class="ayuda" id="progreso-titular">Tus entregas, tiempos, efectividad y rendimiento.</p>
+      </div>
+      <div class="filtros">
+        <div class="segmentos"><button type="button" data-lapso="1">Hoy</button><button type="button" data-lapso="7">7 días</button><button type="button" data-lapso="30">30 días</button></div>
+      </div>
+    </div>
+    <p id="progreso-estado" class="error" role="alert"></p>
+    <div id="progreso" class="mando-abajo"></div>
+  </main>
+
   <main id="vista-cuenta" class="centrado" hidden>
     <form id="form-clave" class="tarjeta">
       <h2>Cambiar contraseña</h2>
@@ -253,6 +268,7 @@
     </form>
   </main>
 
+  <div id="animo" role="status" aria-live="polite" hidden></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <div id="navegacion" hidden>
     <div id="nav-mapa"></div>
@@ -289,6 +305,8 @@
   <script src="salida.js"></script>
   <script src="equipo.js"></script>
   <script src="contratos.js"></script>
+  <script src="progreso.js"></script>
+  <script src="animo.js"></script>
   <script src="turno.js"></script>
   <script src="cuenta.js"></script>
 </body>

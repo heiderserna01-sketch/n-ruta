@@ -258,7 +258,107 @@
     return '';
   }
 
-  const api = { errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const diaDe = (t) => { const f = new Date(t); return f.getFullYear() * 10000 + (f.getMonth() + 1) * 100 + f.getDate(); };
+  const HUECO = 90 * 60000; // más de 90 minutos sin entregar = otra salida a trabajar
+
+  // Indicadores del independiente. entregas: [{ entregada_en, ruta_clave }]; rutas: [{ clave, creada_en, paradas, metros }].
+  function desempeno(entregas, rutas, ahora = Date.now()) {
+    const tiempos = entregas.map((e) => Date.parse(e.entregada_en)).sort((a, b) => a - b);
+
+    // Salidas: entregas seguidas sin pausas largas. El ritmo se mide solo entre entregas de una misma salida.
+    const salidas = [];
+    for (const t of tiempos) {
+      const ultima = salidas[salidas.length - 1];
+      if (ultima && t - ultima.fin <= HUECO) { ultima.fin = t; ultima.n++; } else salidas.push({ inicio: t, fin: t, n: 1 });
+    }
+    const intervalos = salidas.reduce((s, x) => s + x.n - 1, 0);
+    const ms = salidas.reduce((s, x) => s + x.fin - x.inicio, 0);
+
+    const porDia = new Map();
+    const porHora = Array(24).fill(0);
+    for (const t of tiempos) {
+      porDia.set(diaDe(t), (porDia.get(diaDe(t)) || 0) + 1);
+      porHora[new Date(t).getHours()]++;
+    }
+    let mejorDia = null;
+    for (const [dia, valor] of porDia) if (!mejorDia || valor > mejorDia.valor) mejorDia = { dia, valor };
+    const horaPico = tiempos.length ? porHora.indexOf(Math.max(...porHora)) : null;
+
+    // Días seguidos con entregas, contando desde hoy (o desde ayer si hoy aún no entrega).
+    let racha = 0;
+    const dia = new Date(ahora);
+    if (!porDia.has(diaDe(dia))) dia.setDate(dia.getDate() - 1);
+    while (porDia.has(diaDe(dia))) { racha++; dia.setDate(dia.getDate() - 1); }
+
+    // Efectividad: paradas cumplidas / paradas planeadas. La ruta de hoy sin terminar aún no cuenta.
+    const hoy = diaDe(ahora);
+    const hechasPor = new Map();
+    for (const e of entregas) if (e.ruta_clave) hechasPor.set(e.ruta_clave, (hechasPor.get(e.ruta_clave) || []).concat(Date.parse(e.entregada_en)));
+    let planeadas = 0;
+    let hechas = 0;
+    let completas = 0;
+    let metros = 0;
+    const rutasContadas = [];
+    for (const r of rutas) {
+      const lista = hechasPor.get(r.clave) || [];
+      const cumplidas = Math.min(lista.length, r.paradas);
+      const completa = cumplidas >= r.paradas;
+      if (!completa && diaDe(Date.parse(r.creada_en)) >= hoy) continue;
+      planeadas += r.paradas;
+      hechas += cumplidas;
+      completas += completa ? 1 : 0;
+      metros += (r.metros || 0) * (cumplidas / r.paradas);
+      rutasContadas.push({
+        clave: r.clave, creada_en: r.creada_en, paradas: r.paradas, hechas: cumplidas,
+        minutos: lista.length > 1 ? Math.round((Math.max(...lista) - Math.min(...lista)) / 60000) : null,
+      });
+    }
+    const conTiempo = rutasContadas.filter((r) => r.minutos !== null);
+
+    return {
+      total: tiempos.length,
+      diasActivos: porDia.size,
+      porDia, porHora, mejorDia, horaPico, racha,
+      minEntreEntregas: intervalos ? ms / intervalos / 60000 : null,
+      entregasPorHora: ms ? intervalos / (ms / 3600000) : null,
+      planeadas, hechas, rutas: rutasContadas.length, completas,
+      efectividad: planeadas ? hechas / planeadas : null,
+      km: metros / 1000,
+      minutosPorRuta: conTiempo.length ? conTiempo.reduce((s, r) => s + r.minutos, 0) / conTiempo.length : null,
+      listaRutas: rutasContadas.sort((a, b) => Date.parse(b.creada_en) - Date.parse(a.creada_en)),
+    };
+  }
+
+  // Mensajes de ánimo para quien está en la calle. Solo dicen cosas ciertas: usan sus propias cifras.
+  const ANIMO = {
+    inicio: ['¡Buen arranque, {nombre}! Ya llevas la primera entrega.', 'Primera entrega lista, {nombre}. Así se empieza el día.'],
+    mitad: ['Ya vas por la mitad ({hechas} de {total}), {nombre}. Sigue con ese ritmo.', '{hechas} de {total} entregadas. Lo estás haciendo muy bien, {nombre}.'],
+    racha: ['{hechas} entregas hechas, {nombre}. Buen ritmo, no lo sueltes.', 'Llevas {hechas} entregas en esta ruta. ¡Sigue así!', '{hechas} entregas y contando. Tu esfuerzo se nota, {nombre}.'],
+    fin: ['¡Ruta completa! {total} de {total} entregadas, {nombre}. Buen trabajo.', 'Terminaste las {total} entregas, {nombre}. Te lo ganaste: descansa un momento.'],
+    tiempo: [
+      'Vas {hechas} de {total}, {nombre}. Un paso a la vez, lo estás haciendo bien.',
+      'Te faltan {faltan}. Tómate un sorbo de agua y sigue, vas bien.',
+      'Gracias por tu esfuerzo, {nombre}. Recuerda respetar las normas de tránsito: llegar bien es lo primero.',
+      'Cada entrega cuenta, y tú ya llevas {hechas}. ¡Ánimo!',
+    ],
+  };
+
+  // evento: 'entrega' (acaba de marcar una) o 'tiempo' (aviso periódico). Devuelve null si no toca decir nada.
+  function mensajeAnimo(evento, { nombre = '', hechas = 0, total = 0 } = {}, azar = Math.random) {
+    let tipo = null;
+    if (evento === 'tiempo') tipo = total > hechas ? 'tiempo' : null;
+    else if (total && hechas >= total) tipo = 'fin';
+    else if (hechas === 1) tipo = 'inicio';
+    else if (total >= 4 && hechas === Math.ceil(total / 2)) tipo = 'mitad';
+    else if (hechas > 0 && hechas % 3 === 0) tipo = 'racha';
+    if (!tipo) return null;
+    const opciones = ANIMO[tipo];
+    const valores = { nombre: nombre.split(' ')[0], hechas, total, faltan: Math.max(0, total - hechas) };
+    return opciones[Math.min(opciones.length - 1, Math.floor(azar() * opciones.length))]
+      .replace(/\{(\w+)\}/g, (_, k) => valores[k]);
+  }
+
+  const api = { desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

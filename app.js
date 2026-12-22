@@ -8,7 +8,7 @@ let CLAVE = null;
 const $ = (id) => document.getElementById(id);
 const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones'];
 
-// ruta = { inicio, paradas, regresar, metros, segundos, geometria, aproximada, fallidas }
+// ruta = { inicio, paradas, regresar, metros, segundos, geometria, aproximada, fallidas, clave }
 let ruta = null;
 let lineaRuta = null;
 
@@ -172,8 +172,9 @@ async function crearRuta() {
   if (!inicio && paradas.length) inicio = { ...paradas.shift() };
   if (!inicio) return estado('No pude ubicar ninguna dirección. Revisa la ciudad y la conexión.', true);
 
-  ruta = { inicio, paradas, regresar: $('regresar').checked, fallidas, aproximada: false };
+  ruta = { inicio, paradas, regresar: $('regresar').checked, fallidas, aproximada: false, clave: crypto.randomUUID?.() || null };
   await ordenar();
+  Historial.registrarRuta(ruta);
 }
 
 async function ordenar() {
@@ -265,6 +266,7 @@ function marcar(parada, entregada) {
   parada.entregada = entregada;
   parada.entregadaEn = entregada ? Date.now() : null;
   Historial.registrar(parada);
+  if (entregada) Animo.entrega();
 }
 
 function mover(i, salto) {

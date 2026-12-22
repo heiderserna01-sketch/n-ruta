@@ -154,10 +154,35 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('rastreo.sql'))));
   await db.exec(leer('reversas', 'rastreo.sql'));
 
+  // Progreso del independiente: guarda sus entregas y rutas sin empresa, y solo él las ve.
+  const R1 = '00000000-0000-0000-0000-0000000000a1';
+  const entrega = (empresa, extra = '') => `insert into public.entregas (clave, empresa_id, direccion, lat, lng${extra ? ', ruta_clave' : ''})
+    values (gen_random_uuid(), ${empresa}, 'Calle 1', 6, -75${extra ? `, '${R1}'` : ''})`;
+  const ruta = (clave = R1) => `insert into public.rutas (clave, paradas, metros, segundos) values ('${clave}', 5, 4200, 900)`;
+  await como(LIBRE, ruta());
+  await como(LIBRE, entrega('null', true));
+  await falla(LIBRE, entrega(1), /row-level security/); // no puede hacerse pasar por una empresa
+  await falla(MOTO, entrega('null'), /row-level security/); // un mensajero siempre lleva su empresa
+  await como(MOTO, entrega(1));
+  await falla(LIBRE, ruta(), /duplicate key/);
+  await falla(MOTO, ruta('00000000-0000-0000-0000-0000000000a2'), /row-level security/);
+  await falla(LIBRE, `update public.rutas set paradas = 1`, /permission denied/);
+  await falla(LIBRE, `delete from public.rutas`, /permission denied/);
+  assert.strictEqual((await como(LIBRE, 'select * from public.entregas')).length, 1);
+  assert.strictEqual((await como(LIBRE, 'select * from public.rutas')).length, 1);
+  assert.strictEqual((await como(JEFE, 'select * from public.entregas')).length, 1); // solo la de su mensajero
+  assert.strictEqual((await como(OTRO, 'select * from public.entregas')).length, 0);
+  assert.strictEqual((await como(MOTO, 'select * from public.rutas')).length, 0);
+  assert.strictEqual((await como(JEFE, 'select * from public.rutas')).length, 0);
+  await como(LIBRE, 'delete from public.entregas');
+  assert.strictEqual((await admin('select * from public.entregas')).length, 1);
+
   // La reversa deja la base como antes, y la migración se puede volver a aplicar.
   await db.exec(leer('reversas', 'turnos.sql'));
   await como(MOTO, posicion(MOTO));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
+  await db.exec(leer('reversas', 'progreso.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('progreso_independiente.sql'))));
 
   console.log('Base de datos: migraciones, turnos, rastreo, permisos y reversa, todo bien.');
   await db.close();

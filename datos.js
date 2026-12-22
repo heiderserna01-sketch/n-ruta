@@ -139,6 +139,13 @@ async function pedir(metodo, url, datos = {}) {
       if (error && error.code !== '23505') throw fallo(error);
       return;
     }
+    case 'POST rutas': {
+      const { error } = await sb.from('rutas').insert(datos);
+      if (error && error.code !== '23505') throw fallo(error); // ya estaba registrada
+      return;
+    }
+    case 'GET rutas':
+      return resultado(sb.from('rutas').select('*').gte('creada_en', datos.desde).order('creada_en', { ascending: false }).limit(1000));
     case 'DELETE entregas :id':
       return resultado(sb.from('entregas').delete().eq('clave', id));
     case 'GET ofertas':

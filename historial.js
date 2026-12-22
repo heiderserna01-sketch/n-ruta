@@ -23,7 +23,7 @@ const Historial = (() => {
       const previas = JSON.parse(localStorage.getItem(llaveRechazadas)) || [];
       localStorage.setItem(llaveRechazadas, JSON.stringify([...previas, { ...envio, motivo }]));
     } catch { /* sin almacenamiento */ }
-    estado('Una entrega no se pudo registrar en el histórico. Avisa a tu empresa.', true);
+    estado(`Una entrega no se pudo registrar en el histórico.${usuario.rol === 'mensajero' ? ' Avisa a tu empresa.' : ''}`, true);
   }
 
   async function enviar() {
@@ -34,6 +34,7 @@ const Historial = (() => {
         const { tipo, datos } = cola[0];
         try {
           if (tipo === 'alta') await pedir('POST', '/api/entregas', datos);
+          else if (tipo === 'ruta') await pedir('POST', '/api/rutas', datos);
           else await pedir('DELETE', `/api/entregas/${datos.clave}`);
         } catch (e) {
           if (!definitivo(e)) break; // sin señal: se reintenta más tarde
@@ -54,19 +55,31 @@ const Historial = (() => {
       ? {
           clave: parada.clave, direccion: parada.texto.slice(0, 300), nota: (parada.nota || '').slice(0, 500),
           lat: parada.lat, lng: parada.lng, entregada_en: new Date().toISOString(),
+          // El independiente mide su efectividad por ruta; para un mensajero no se guarda.
+          ruta_clave: usuario.rol === 'independiente' ? ruta?.clave || null : null,
         }
       : { clave: parada.clave };
     escribir([...leer(), { tipo: parada.entregada ? 'alta' : 'baja', datos }]);
     enviar();
   }
 
+  // Solo el independiente: cuántas paradas planeó, para saber cuántas cumplió.
+  function registrarRuta(r) {
+    if (usuario?.rol !== 'independiente' || !r?.clave || !r.paradas.length) return;
+    escribir([...leer(), { tipo: 'ruta', datos: {
+      clave: r.clave, creada_en: new Date().toISOString(), paradas: r.paradas.length,
+      metros: Math.round(r.metros || 0), segundos: r.segundos === null || r.segundos === undefined ? null : Math.round(r.segundos),
+    } }]);
+    enviar();
+  }
+
   function iniciar(u) {
-    if (u.rol !== 'mensajero') return;
+    if (u.rol !== 'mensajero' && u.rol !== 'independiente') return;
     usuario = u;
     enviar();
     addEventListener('online', enviar);
     setInterval(enviar, 30000);
   }
 
-  return { iniciar, registrar };
+  return { iniciar, registrar, registrarRuta };
 })();

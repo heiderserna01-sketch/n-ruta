@@ -54,6 +54,59 @@ for (const buena of ['Clave-de-prueba-9', 'abcd1234', '13579246', '12341234', '1
   assert.strictEqual(NR.errorClave(buena) === '', buena !== 'corto', buena);
 }
 
+// Desempeño del independiente. Se arma con fechas locales para no depender de la zona horaria.
+{
+  const en = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+  const ahora = new Date(2026, 11, 22, 18).getTime();
+  const e = (cuando, ruta) => ({ entregada_en: cuando, ruta_clave: ruta });
+  const entregas = [
+    e(en(20, 9), 'A'), e(en(20, 9, 30), 'A'), e(en(20, 10), 'A'), e(en(20, 10, 30), 'A'), // ruta A, completa: 30 min entre entregas
+    e(en(21, 15), 'B'), e(en(21, 16), 'B'),                                              // ruta B: 2 de 4
+    e(en(22, 9), 'C'),                                                                   // ruta C de hoy, sin terminar
+  ];
+  const rutas = [
+    { clave: 'A', creada_en: en(20, 8, 50), paradas: 4, metros: 8000 },
+    { clave: 'B', creada_en: en(21, 14, 50), paradas: 4, metros: 4000 },
+    { clave: 'C', creada_en: en(22, 8, 50), paradas: 5, metros: 5000 },
+  ];
+  const d = NR.desempeno(entregas, rutas, ahora);
+  assert.strictEqual(d.total, 7);
+  assert.strictEqual(d.diasActivos, 3);
+  assert.strictEqual(d.racha, 3);
+  assert.deepStrictEqual([d.planeadas, d.hechas, d.completas, d.rutas], [8, 6, 1, 2]); // la ruta de hoy no cuenta aún
+  assert.strictEqual(d.efectividad, 0.75);
+  assert.strictEqual(d.km, 8 + 2); // la completa entera y la mitad de la otra
+  assert.strictEqual(d.minEntreEntregas, 37.5); // intervalos de 30, 30, 30 y 60 minutos
+  assert.strictEqual(d.entregasPorHora, 4 / 2.5);
+  assert.strictEqual(d.minutosPorRuta, (90 + 60) / 2);
+  assert.strictEqual(d.mejorDia.valor, 4);
+  assert.strictEqual(d.horaPico, 9);
+  assert.strictEqual(d.listaRutas[0].clave, 'B');
+  // Sin datos no se inventa nada.
+  const vacio = NR.desempeno([], [], ahora);
+  assert.deepStrictEqual([vacio.total, vacio.efectividad, vacio.minEntreEntregas, vacio.racha, vacio.horaPico], [0, null, null, 0, null]);
+  // Una ruta de hoy ya terminada sí cuenta.
+  assert.strictEqual(NR.desempeno([e(en(22, 9), 'C')], [{ clave: 'C', creada_en: en(22, 8), paradas: 1, metros: 1000 }], ahora).efectividad, 1);
+  // Si hoy aún no hay entregas, la racha sigue viva desde ayer.
+  assert.strictEqual(NR.desempeno([e(en(21, 9))], [], ahora).racha, 1);
+  assert.strictEqual(NR.desempeno([e(en(20, 9))], [], ahora).racha, 0);
+}
+
+// Mensajes de ánimo: salen en momentos concretos y con cifras ciertas.
+{
+  const m = (evento, hechas, total) => NR.mensajeAnimo(evento, { nombre: 'Ana Pérez', hechas, total }, () => 0);
+  assert.match(m('entrega', 1, 8), /Ana/);
+  assert.match(m('entrega', 4, 8), /4 de 8/);
+  assert.match(m('entrega', 8, 8), /8 de 8/);
+  assert.strictEqual(m('entrega', 2, 8), null);
+  assert.strictEqual(m('entrega', 5, 8), null);
+  assert.ok(m('entrega', 3, 8));
+  assert.match(m('tiempo', 3, 8), /3 de 8/);
+  assert.strictEqual(m('tiempo', 8, 8), null);
+  assert.strictEqual(m('tiempo', 0, 0), null);
+  for (const [h, t] of [[1, 5], [3, 5], [5, 5], [2, 4], [6, 9]]) assert.doesNotMatch(m('entrega', h, t) || '', /\{|undefined/);
+}
+
 const t0 = Date.parse('2026-12-23T12:00:00Z');
 const abierto = { inicio: '2026-12-23T12:00:00Z', minutos: 480, fin: null };
 const horas = (h) => NR.estadoTurno(abierto, t0 + h * 3600000);

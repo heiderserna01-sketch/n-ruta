@@ -49,6 +49,8 @@ node prueba-base.js
 
 Si una versión necesita una migración nueva, aplícala antes de publicar. La de turnos (`20261222171129_turnos.sql`) se aplicó sin copia completa previa porque solo agrega; se deshace con `supabase/reversas/turnos.sql`, que borra los registros de turnos.
 
+El dashboard del independiente (`20261222190000_progreso_independiente.sql`) guarda sus entregas sin empresa y sus rutas, y solo él las ve. También solo agrega; se deshace con `supabase/reversas/progreso.sql`, que **borra** las rutas guardadas y las entregas de independientes.
+
 ```
 node prueba.js
 git push origin main main:gh-pages
