@@ -87,11 +87,12 @@ const Ubicacion = (() => {
   return { detener };
 })();
 
+const ICONOS = { ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
 const VISTAS = {
   ruta: { nombre: 'Mi ruta', mostrar: () => mapa?.invalidateSize() },
-  equipo: { nombre: 'Mis mensajeros', mostrar: () => Equipo.mostrar() },
+  equipo: { nombre: 'Mensajeros', mostrar: () => Equipo.mostrar() },
   contratos: { nombre: 'Contratos', mostrar: () => Contratos.mostrar() },
-  cuenta: { nombre: 'Mi cuenta', mostrar: () => {} },
+  cuenta: { nombre: 'Cuenta', mostrar: () => {} },
 };
 const MENU = {
   admin: ['equipo', 'contratos', 'cuenta'],
@@ -110,9 +111,10 @@ function entrar(usuario) {
   const etiquetas = { admin: usuario.empresa, mensajero: `${usuario.empresa}${usuario.zona ? ` · Zona ${usuario.zona}` : ''}`, independiente: 'Independiente' };
   $('quien').textContent = `${usuario.nombre} · ${etiquetas[usuario.rol]}`;
   $('menu').hidden = false;
+  document.body.classList.add('dentro');
   $('menu').replaceChildren(
     ...MENU[usuario.rol].map((v) => {
-      const b = boton(VISTAS[v].nombre, () => irA(v));
+      const b = boton(VISTAS[v].nombre, () => irA(v), ICONOS[v]);
       b.dataset.vista = v;
       return b;
     }),
@@ -123,7 +125,7 @@ function entrar(usuario) {
       }
       await pedir('POST', '/api/salir').catch(() => {});
       location.reload();
-    }),
+    }, 'salir'),
   );
   $('compartir').hidden = usuario.rol !== 'mensajero';
   if (usuario.rol !== 'admin') cargarRuta(usuario);
@@ -140,11 +142,44 @@ for (const b of document.querySelectorAll('[data-ver]')) {
     for (const id of ['form-entrar', 'form-registro']) $(id).hidden = id !== b.dataset.ver;
   };
 }
-const tipo = $('form-registro').elements.tipo;
-tipo.onchange = () => {
-  for (const el of $('form-registro').querySelectorAll('[data-solo]')) el.hidden = el.dataset.solo !== tipo.value;
-  $('form-registro').elements.empresa.required = tipo.value === 'empresa';
+$('form-registro').addEventListener('change', (e) => {
+  if (e.target.name !== 'tipo') return;
+  for (const el of $('form-registro').querySelectorAll('[data-solo]')) el.hidden = el.dataset.solo !== e.target.value;
+  $('form-registro').elements.empresa.required = e.target.value === 'empresa';
+});
+
+// Modo claro u oscuro: sigue al sistema hasta que la persona elija.
+const oscuroDelSistema = matchMedia('(prefers-color-scheme: dark)');
+const temaGuardado = () => { try { return localStorage.getItem('n-ruta:tema'); } catch { return null; } };
+const aplicarTema = (t) => { document.documentElement.dataset.tema = t; };
+aplicarTema(temaGuardado() || (oscuroDelSistema.matches ? 'oscuro' : 'claro'));
+$('tema').onclick = () => {
+  const t = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
+  aplicarTema(t);
+  try { localStorage.setItem('n-ruta:tema', t); } catch { /* no se recuerda */ }
 };
+
+// En celular el panel se agranda o reduce tocando o arrastrando su borde superior.
+for (const asa of document.querySelectorAll('.asa')) {
+  const panel = asa.parentElement;
+  const alturas = ['bajo', 'medio', 'alto'];
+  let inicio = null;
+  let arrastrado = false;
+  const cambiarAltura = (paso) => {
+    const i = alturas.indexOf(panel.dataset.alto || 'medio') + paso;
+    panel.dataset.alto = alturas[Math.max(0, Math.min(2, i))];
+  };
+  asa.onpointerdown = (e) => { inicio = e.clientY; arrastrado = false; asa.setPointerCapture(e.pointerId); };
+  asa.onpointerup = (e) => {
+    const d = inicio - e.clientY;
+    if (inicio !== null && Math.abs(d) > 30) { arrastrado = true; cambiarAltura(Math.sign(d)); }
+    inicio = null;
+  };
+  asa.onclick = () => {
+    if (!arrastrado) panel.dataset.alto = panel.dataset.alto === 'alto' ? 'bajo' : 'alto';
+    arrastrado = false;
+  };
+}
 
 const iniciarSesion = async () => entrar(await pedir('GET', '/api/yo'));
 formulario('form-entrar', async (datos) => { await pedir('POST', '/api/entrar', datos); await iniciarSesion(); });

@@ -2,20 +2,53 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f3d3e">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
   <title>N-ruta · Rutas para mensajeros</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" hidden>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M6 19V7a2 2 0 0 1 3.4-1.4l5.2 12.8A2 2 0 0 0 18 17V5"/></symbol>
+    <symbol id="i-ruta" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></symbol>
+    <symbol id="i-equipo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.500a6 6 0 0 1 3.500 5.500"/></symbol>
+    <symbol id="i-contrato" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5.500A1.500 1.500 0 0 1 9.500 4h5A1.500 1.500 0 0 1 16 5.500V7M3 12.500h18"/></symbol>
+    <symbol id="i-cuenta" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24"><path d="M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M10 12h11M17.500 8.500 21 12l-3.500 3.500"/></symbol>
+    <symbol id="i-tema" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></symbol>
+    <symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-navegar" viewBox="0 0 24 24"><path d="m4 11 16-7-7 16-2-7-7-2Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+    <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></symbol>
+    <symbol id="i-subir" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-bajar" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-moto" viewBox="0 0 24 24"><circle cx="5.500" cy="17" r="3"/><circle cx="18.500" cy="17" r="3"/><path d="M8.500 17h7l-3-7H8M12.500 10h3.500l2.500 7M15 6h2.500"/></symbol>
+    <symbol id="i-llave" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/></symbol>
+    <symbol id="i-apagar" viewBox="0 0 24 24"><path d="M12 3v9M6.500 6.500a8 8 0 1 0 11 0"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-actualizar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 4L20 15M20 20v-5h-5"/></symbol>
+  </svg>
   <header>
-    <h1>N-<span>ruta</span></h1>
-    <p id="quien">Pega tus direcciones y sal a repartir</p>
+    <div class="marca"><span class="logo"><svg class="icono" aria-hidden="true"><use href="#i-logo"/></svg></span><div><h1>N-<span>ruta</span></h1><p id="quien">Rutas para mensajeros</p></div></div>
     <nav id="menu" hidden></nav>
+    <button type="button" id="tema" class="redondo" aria-label="Cambiar entre modo claro y oscuro"><svg class="icono" aria-hidden="true"><use href="#i-tema"/></svg></button>
   </header>
 
-  <section id="acceso" class="centrado" hidden>
+  <section id="acceso" hidden>
+    <div class="portada">
+      <span class="logo grande"><svg class="icono" aria-hidden="true"><use href="#i-logo"/></svg></span>
+      <h2>Entrega más,<br>recorre menos.</h2>
+      <p>Pega tus direcciones y N-ruta arma el recorrido. Para mensajeros independientes, empresas y tiendas.</p>
+      <ul>
+        <li><svg class="icono" aria-hidden="true"><use href="#i-ruta"/></svg> Rutas optimizadas en segundos</li>
+        <li><svg class="icono" aria-hidden="true"><use href="#i-equipo"/></svg> Tu equipo en el mapa, en tiempo real</li>
+        <li><svg class="icono" aria-hidden="true"><use href="#i-contrato"/></svg> Contratos entre empresas e independientes</li>
+      </ul>
+    </div>
+    <div class="formularios">
     <form id="form-entrar" class="tarjeta">
       <h2>Ingresar</h2>
       <label>Correo <input name="correo" type="email" required autocomplete="username"></label>
@@ -27,12 +60,11 @@
 
     <form id="form-registro" class="tarjeta" hidden>
       <h2>Crear cuenta</h2>
-      <label>Soy
-        <select name="tipo">
-          <option value="independiente">Mensajero independiente</option>
-          <option value="empresa">Empresa (administrador)</option>
-        </select>
-      </label>
+      <fieldset class="opciones">
+        <legend>Soy</legend>
+        <label><input type="radio" name="tipo" value="independiente" checked><svg class="icono" aria-hidden="true"><use href="#i-moto"/></svg><b>Independiente</b><span>Hago mis rutas y busco contratos</span></label>
+        <label><input type="radio" name="tipo" value="empresa"><svg class="icono" aria-hidden="true"><use href="#i-equipo"/></svg><b>Empresa o tienda</b><span>Administro y solicito mensajeros</span></label>
+      </fieldset>
       <div data-solo="empresa" hidden>
         <label>Nombre de la empresa <input name="empresa"></label>
         <label>Tipo de negocio
@@ -51,15 +83,18 @@
       <button type="button" class="secundario" data-ver="form-entrar">Ya tengo cuenta</button>
       <p class="error" role="alert"></p>
     </form>
+    </div>
   </section>
 
   <main id="vista-ruta" class="dos-columnas" hidden>
     <section class="panel">
+      <button type="button" class="asa" aria-label="Agrandar o reducir el panel"></button>
       <div class="tarjeta" id="compartir" hidden>
         <label class="check"><input type="checkbox" id="compartir-activo"> Compartir mi ubicación con mi empresa</label>
         <p class="ayuda" id="compartir-estado">Apagado: tu empresa no puede ver dónde estás.</p>
       </div>
-      <div class="tarjeta">
+      <details class="tarjeta" id="editor" open>
+        <summary>Direcciones de hoy</summary>
         <div class="fila">
           <label>Ciudad
             <input id="ciudad" placeholder="Ej: Medellín" autocomplete="off">
@@ -76,7 +111,7 @@
         <label>Punto de partida
           <input id="partida" placeholder="Dirección de salida (vacío = primera de la lista)">
         </label>
-        <button type="button" id="gps" class="secundario">📍 Usar mi ubicación</button>
+        <button type="button" id="gps" class="secundario"><svg class="icono" aria-hidden="true"><use href="#i-gps"/></svg>Usar mi ubicación</button>
 
         <label>Direcciones (una por línea)
           <textarea id="direcciones" rows="7" placeholder="Carrera 43A # 1-50&#10;Calle 10 # 43E-31&#10;Calle 33 # 74-20 / Apto 301, llamar al llegar"></textarea>
@@ -86,16 +121,16 @@
         <label class="check"><input type="checkbox" id="regresar"> Regresar al punto de partida</label>
 
         <div class="fila">
-          <button type="button" id="calcular">Crear ruta</button>
+          <button type="button" id="calcular"><svg class="icono" aria-hidden="true"><use href="#i-ruta"/></svg>Crear ruta</button>
           <button type="button" id="limpiar" class="secundario">Borrar todo</button>
         </div>
-        <p id="estado" role="status"></p>
-      </div>
+      </details>
+      <p id="estado" role="status"></p>
 
       <div class="tarjeta" id="resultado" hidden>
         <div id="resumen"></div>
         <div id="navegar"></div>
-        <button type="button" id="reoptimizar" class="secundario">🔄 Reordenar las pendientes</button>
+        <button type="button" id="reoptimizar" class="secundario"><svg class="icono" aria-hidden="true"><use href="#i-actualizar"/></svg>Reordenar las pendientes</button>
         <ol id="lista"></ol>
       </div>
     </section>
@@ -105,8 +140,9 @@
 
   <main id="vista-equipo" class="dos-columnas" hidden>
     <section class="panel">
+      <button type="button" class="asa" aria-label="Agrandar o reducir el panel"></button>
       <details class="tarjeta">
-        <summary>➕ Nuevo mensajero</summary>
+        <summary>Nuevo mensajero</summary>
         <form id="form-mensajero">
           <label>Nombre <input name="nombre" required></label>
           <label>Teléfono <input name="telefono" type="tel" required></label>
@@ -131,8 +167,9 @@
   </main>
 
   <main id="vista-contratos" class="centrado" hidden>
+    <h2>Contratos</h2>
     <details class="tarjeta" id="nueva-oferta" hidden>
-      <summary>➕ Solicitar mensajeros</summary>
+      <summary>Solicitar mensajeros</summary>
       <form id="form-oferta">
         <label>Título <input name="titulo" required placeholder="Ej: Apoyo para entregas de diciembre"></label>
         <label>Descripción <textarea name="descripcion" rows="3" required></textarea></label>

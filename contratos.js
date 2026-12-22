@@ -17,12 +17,13 @@ const Contratos = (() => {
   function tarjeta(o) {
     const div = crear('div', '', 'tarjeta');
     const titulo = crear('h3', o.titulo);
-    titulo.append(crear('span', o.estado, 'etiqueta'));
+    titulo.append(crear('span', o.estado, `etiqueta ${o.estado}`));
     div.append(titulo);
     if (o.empresa) div.append(crear('div', `${o.empresa} (${o.tipo_empresa === 'tienda' ? 'tienda' : 'mensajería'}) · ${o.ciudad}`, 'nota'));
     div.append(
       crear('p', o.descripcion),
-      crear('div', `📅 ${o.fecha} · 📍 ${o.zona || 'Cualquier zona'} · 💵 ${o.pago} · ${o.cupos} cupo(s)`, 'nota'),
+      crear('div', o.pago, 'pago'),
+      crear('div', `${o.fecha} · ${o.zona || 'Cualquier zona'} · ${o.cupos} cupo(s)`, 'nota'),
     );
     return div;
   }

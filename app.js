@@ -11,9 +11,10 @@ const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones'];
 let ruta = null;
 let gps = null;
 
-const mapa = window.L ? L.map('mapa').setView([4.6, -74.1], 6) : null;
+const mapa = window.L ? L.map('mapa', { attributionControl: false }).setView([4.6, -74.1], 6) : null;
 let capa = null;
 if (mapa) {
+  L.control.attribution({ position: matchMedia('(max-width: 800px)').matches ? 'topright' : 'bottomright' }).addTo(mapa);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '© OpenStreetMap',
@@ -164,8 +165,9 @@ async function ordenar() {
   }
   ruta.paradas = [...entregadas, ...pendientes];
   await trazar();
+  $('editor').open = ruta.fallidas.length > 0;
   pintar(true);
-  estado(ruta.fallidas.length ? `No encontré: ${ruta.fallidas.join(' · ')}` : 'Ruta lista ✅', ruta.fallidas.length > 0);
+  estado(ruta.fallidas.length ? `No encontré: ${ruta.fallidas.join(' · ')}` : 'Ruta lista', ruta.fallidas.length > 0);
 }
 
 function crear(etiqueta, texto, clase) {
@@ -183,11 +185,32 @@ function enlace(texto, url, clase) {
   return a;
 }
 
-function boton(texto, accion) {
-  const b = crear('button', texto);
+function icono(nombre) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icono');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${nombre}`);
+  svg.append(use);
+  return svg;
+}
+
+// Con texto vacío queda un botón de solo icono y "nombreOculto" lo describe.
+function boton(texto, accion, dibujo, clase, nombreOculto) {
+  const b = crear('button', '', clase);
   b.type = 'button';
   b.onclick = accion;
+  if (dibujo) b.append(icono(dibujo));
+  if (texto) b.append(crear('span', texto));
+  if (nombreOculto) b.setAttribute('aria-label', nombreOculto);
   return b;
+}
+
+// En celular el panel tapa parte del mapa: se deja ese margen al encuadrar.
+function encuadrarEn(m, limites, opciones) {
+  const panel = m.getContainer().parentElement.querySelector('.panel');
+  const tapado = matchMedia('(max-width: 800px)').matches ? panel.offsetHeight : 0;
+  m.fitBounds(limites, { ...opciones, paddingTopLeft: [30, 40], paddingBottomRight: [30, tapado + 20] });
 }
 
 function marcador(punto, etiqueta, clase) {
@@ -221,39 +244,59 @@ function pintar(encuadrar) {
   if (!ruta) return;
 
   const pendientes = ruta.paradas.filter((p) => !p.entregada);
-  const km = (ruta.metros / 1000).toFixed(1);
-  const min = ruta.segundos === null ? '' : ` · ${Math.round(ruta.segundos / 60)} min manejando sin trancón`;
-  $('resumen').textContent =
-    `${pendientes.length} de ${ruta.paradas.length} por entregar · recorrido total ${km} km${min}` +
-    (ruta.aproximada ? ' (estimado en línea recta)' : '');
+  const hechas = ruta.paradas.length - pendientes.length;
+  const dato = (valor, nombre) => {
+    const d = crear('div', '', 'dato');
+    d.append(crear('b', valor), crear('span', nombre));
+    return d;
+  };
+  const barra = crear('progress');
+  barra.max = ruta.paradas.length || 1;
+  barra.value = hechas;
+  barra.setAttribute('aria-label', 'Avance de entregas');
+  const cifras = crear('div', '', 'cifras');
+  cifras.append(
+    dato(`${pendientes.length}`, 'por entregar'),
+    dato((ruta.metros / 1000).toFixed(1), 'km de ruta'),
+    dato(ruta.segundos === null ? '—' : `${Math.round(ruta.segundos / 60)}`, 'min sin trancón'),
+  );
+  $('resumen').replaceChildren(cifras, barra);
+  if (ruta.aproximada) $('resumen').append(crear('div', 'Distancia estimada en línea recta', 'nota'));
 
   const porTramo = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 4 : 10;
   const destinos = ruta.regresar && pendientes.length ? [...pendientes, ruta.inicio] : pendientes;
   $('navegar').replaceChildren(
-    ...NR.enlacesMaps(destinos, porTramo, $('vehiculo').value).map((t) => 
-      {
+    ...NR.enlacesMaps(destinos, porTramo, $('vehiculo').value).map((t) => {
       const fin = Math.min(t.hasta, pendientes.length);
       const tramo = t.desde > pendientes.length ? 'regreso'
         : `paradas ${t.desde} a ${fin}${t.hasta > pendientes.length ? ' y regreso' : ''}`;
-      return enlace(`🧭 Google Maps: ${tramo}`, t.url, 'boton');
+      const a = enlace('', t.url, 'boton');
+      a.append(icono('navegar'), `Google Maps: ${tramo}`);
+      return a;
     })
   );
 
+  const siguiente = pendientes[0];
   $('lista').replaceChildren(
     ...ruta.paradas.map((p, i) => {
-      const li = crear('li', '', p.entregada ? 'entregada' : '');
+      const esSiguiente = p === siguiente;
+      const li = crear('li', '', p.entregada ? 'entregada' : esSiguiente ? 'siguiente' : '');
       const datos = crear('div', '', 'datos');
+      if (esSiguiente) datos.append(crear('small', 'Siguiente entrega'));
       datos.append(crear('b', p.texto));
       if (p.nota) datos.append(crear('div', p.nota, 'nota'));
       datos.append(crear('div', p.hallado, 'hallado'));
-      if (p.dudosa) datos.append(crear('div', '⚠ Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
+      if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
       const acciones = crear('div', '', 'acciones');
+      const alternar = () => { p.entregada = !p.entregada; pintar(false); };
+      const waze = enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`);
+      const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
-        boton(p.entregada ? '↩ Deshacer' : '✔ Entregada', () => { p.entregada = !p.entregada; pintar(false); }),
-        enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`),
-        enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`),
-        boton('↑', () => mover(i, -1)),
-        boton('↓', () => mover(i, 1)),
+        p.entregada ? boton('Deshacer', alternar, 'deshacer') : boton('Entregada', alternar, 'check', 'entregar'),
+        waze,
+        maps,
+        boton('', () => mover(i, -1), 'subir', 'orden', 'Subir'),
+        boton('', () => mover(i, 1), 'bajar', 'orden', 'Bajar'),
       );
       datos.append(acciones);
       li.append(crear('span', String(i + 1), 'numero'), datos);
@@ -265,8 +308,8 @@ function pintar(encuadrar) {
   marcador(ruta.inicio, 'S', 'inicio');
   ruta.paradas.forEach((p, i) =>
     marcador(p, String(i + 1), p.entregada ? 'entregada' : p.dudosa ? 'dudosa' : ''));
-  const linea = L.polyline(ruta.geometria, { color: '#1769aa', weight: 4, opacity: 0.8 }).addTo(capa);
-  if (encuadrar) mapa.fitBounds(linea.getBounds().pad(0.15), { maxZoom: 16 });
+  const linea = L.polyline(ruta.geometria, { color: '#5b5bf0', weight: 5, opacity: 0.85 }).addTo(capa);
+  if (encuadrar) encuadrarEn(mapa, linea.getBounds(), { maxZoom: 16 });
 }
 
 async function ocupado(tarea) {
@@ -305,6 +348,7 @@ $('limpiar').onclick = () => {
   if (!confirm('¿Borrar las direcciones y la ruta actual?')) return;
   ruta = gps = null;
   $('direcciones').value = $('partida').value = '';
+  $('editor').open = true;
   pintar(false);
   estado('');
 };
@@ -319,6 +363,7 @@ function cargarRuta(usuario) {
     $('regresar').checked = Boolean(datos.regresar);
     ruta = datos.ruta || null;
     gps = datos.gps || null;
+    $('editor').open = !ruta;
     if (ruta) pintar(true);
   } catch {
     /* datos dañados: se empieza de cero */

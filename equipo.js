@@ -29,6 +29,7 @@ const Equipo = (() => {
 
   function fila(m) {
     const li = crear('li');
+    li.className = 'persona';
     const nombre = crear('b', m.nombre);
     li.append(nombre, crear('span', senal(m), `etiqueta${enLinea(m) ? ' en-linea' : ''}`));
     li.append(crear('div', `${m.vehiculo} · ${m.telefono} · ${m.correo}`, 'nota'));
@@ -41,13 +42,13 @@ const Equipo = (() => {
     zona.value = m.zona;
     zona.onchange = () => cambiar(m.id, { zona: zona.value });
     acciones.append(zona);
-    if (m.actualizado && mapa) acciones.append(boton('📍 Ver', () => mapa.setView([m.lat, m.lng], 16)));
+    if (m.actualizado && mapa) acciones.append(boton('Ver', () => mapa.setView([m.lat, m.lng], 16), 'gps'));
     acciones.append(
-      boton('🔑 Nueva clave', () => {
+      boton('Nueva clave', () => {
         const nueva = prompt(`Contraseña nueva para ${m.nombre} (mínimo 8):`);
         if (nueva) cambiar(m.id, { clave: nueva });
-      }),
-      boton(m.activo ? 'Desactivar' : 'Activar', () => cambiar(m.id, { activo: !m.activo })),
+      }, 'llave'),
+      boton(m.activo ? 'Desactivar' : 'Activar', () => cambiar(m.id, { activo: !m.activo }), 'apagar'),
     );
     li.append(acciones);
     return li;
@@ -57,6 +58,7 @@ const Equipo = (() => {
     const filtro = $('filtro-zona').value;
     const visibles = lista.filter((m) => !filtro || m.zona === filtro);
     $('conteo').textContent = `${visibles.length} mensajero(s) · ${visibles.filter(enLinea).length} en línea`;
+    if (!lista.length) $('conteo').textContent = 'Aún no tienes mensajeros. Crea el primero arriba.';
     // No redibujar mientras el administrador está eligiendo una zona.
     if (!$('mensajeros').contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') {
       $('mensajeros').replaceChildren(...visibles.map(fila));
@@ -68,12 +70,12 @@ const Equipo = (() => {
       if (!m.actualizado || !m.activo) continue;
       const nombre = crear('span', `${m.nombre}${m.zona ? ` · ${m.zona}` : ''}`);
       L.marker([m.lat, m.lng], {
-        icon: L.divIcon({ className: `pin ${enLinea(m) ? 'entregada' : 'dudosa'}`, html: '🛵', iconSize: [34, 34] }),
+        icon: L.divIcon({ className: `pin ${enLinea(m) ? 'entregada' : 'dudosa'}`, html: '<svg class="icono"><use href="#i-moto"/></svg>', iconSize: [38, 38] }),
       }).bindTooltip(nombre, { permanent: true, direction: 'top', offset: [0, -16] }).addTo(capa);
       puntos.push([m.lat, m.lng]);
     }
     if (puntos.length && !encuadrado) {
-      mapa.fitBounds(L.latLngBounds(puntos).pad(0.3), { maxZoom: 15 });
+      encuadrarEn(mapa, L.latLngBounds(puntos), { maxZoom: 15 });
       encuadrado = true;
     }
   }
@@ -89,7 +91,8 @@ const Equipo = (() => {
 
   function mostrar() {
     if (window.L && !mapa) {
-      mapa = L.map('mapa-equipo').setView([4.6, -74.1], 6);
+      mapa = L.map('mapa-equipo', { attributionControl: false }).setView([4.6, -74.1], 6);
+      L.control.attribution({ position: matchMedia('(max-width: 800px)').matches ? 'topright' : 'bottomright' }).addTo(mapa);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
       capa = L.layerGroup().addTo(mapa);
     }
