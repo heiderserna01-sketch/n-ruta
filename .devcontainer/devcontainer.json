@@ -1,0 +1,9 @@
+{
+  "name": "N-ruta",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "N-ruta", "onAutoForward": "openBrowser" }
+  },
+  "postAttachCommand": "node servidor.js"
+}

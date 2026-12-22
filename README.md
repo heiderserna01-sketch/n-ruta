@@ -20,6 +20,12 @@ Abre http://localhost:5173 (en Windows también sirve `iniciar.bat`).
 
 Variables opcionales: `PORT` y `HOST`. Los datos quedan en `datos/n-ruta.db`.
 
+## Abrir desde GitHub (Codespaces)
+
+[Abrir N-ruta en Codespaces](https://codespaces.new/heiderserna01-sketch/n-ruta)
+
+Arranca el servidor y abre la app en el navegador. Es para pruebas: se detiene tras un rato sin uso, y los datos se pierden si borras el codespace.
+
 ## Pruebas
 
 ```
