@@ -1,0 +1,43 @@
+name: iPhone
+# Compila y prueba la app de iPhone en una Mac de GitHub (gratis en repositorios públicos).
+# No firma ni publica nada: para eso hace falta la cuenta de Apple Developer.
+on:
+  push:
+    branches: [main]
+    paths: ['movil/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Preparar la app (con el arranque de la prueba)
+        run: |
+          npm run preparar-ios
+          cp pruebas-ios/arrancar.js ios/App/App/public/
+          node -e "const fs=require('fs'); const f='ios/App/App/public/index.html'; fs.writeFileSync(f, fs.readFileSync(f,'utf8').replace('</body>', '<script src=\"arrancar.js\"></script></body>'))"
+          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
+      - name: Compilar
+        run: |
+          xcodebuild -version
+          if ! xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > compilar.log 2>&1; then
+            grep -E 'error:' compilar.log | sort -u | head -9 | while read -r linea; do echo "::error title=Compilar::$linea"; done
+            tail -40 compilar.log
+            exit 1
+          fi
+      - name: Probar en un iPhone simulado
+        run: bash pruebas-ios/probar.sh
