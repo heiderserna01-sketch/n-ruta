@@ -66,9 +66,9 @@ El instalador queda en `movil/android/app/build/outputs/apk/release/`. Para publ
 
 ### iPhone
 
-`.github/workflows/ios.yml` compila la app y la prueba en un iPhone simulado en cada cambio de `movil/`. No la firma ni la publica.
+`.github/workflows/ios.yml` compila la app y la prueba en un iPhone simulado en cada cambio de `movil/`: envío al frente y en segundo plano, y apagado al terminar el turno. No la firma ni la publica. Usa la Mac `macos-26-intel` (Xcode 26) porque GitHub no asignó las ARM; si la prueba no llega a ejecutarse, revisa que la máquina esté disponible.
 
-Para App Store o TestFlight hace falta la [cuenta de Apple Developer](https://developer.apple.com/support/enrollment/) (US$99 al año) y compilar con Xcode 27 o posterior (`npm run preparar-ios` y abrir `movil/ios/App/App.xcodeproj` en una Mac, o agregar la firma al flujo de GitHub con los certificados como secretos).
+Para App Store o TestFlight hace falta la [cuenta de Apple Developer](https://developer.apple.com/support/enrollment/) (US$99 al año) y una Mac para firmar. Capacitor 9 pide Xcode 27, aunque la prueba compiló con Xcode 26 (`npm run preparar-ios` y abrir `movil/ios/App/App.xcodeproj` en una Mac, o agregar la firma al flujo de GitHub con los certificados como secretos).
 
 A diferencia de Android, si la persona cierra la app deslizándola, iPhone deja de enviar la ubicación.
 
