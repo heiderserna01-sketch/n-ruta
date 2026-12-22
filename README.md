@@ -4,6 +4,8 @@ App web para mensajeros: pegas varias direcciones y arma la ruta.
 
 **Abrir:** https://heiderserna01-sketch.github.io/n-ruta/
 
+**App Android:** [descargar el instalador](https://heiderserna01-sketch.github.io/n-ruta/descargas/n-ruta.apk). La app de iPhone aún no está en App Store (ver [despliegue](docs/DESPLIEGUE.md)).
+
 ## Cuentas
 
 - **Independiente:** crea rutas y se postula a contratos.
@@ -39,7 +41,7 @@ node prueba-supabase.js   # permisos; necesita un proyecto de pruebas (ver docs/
 
 ## Antes de usarlo con clientes
 
-- La ubicación se comparte durante el turno y solo con la app abierta y en pantalla. El mensajero debe estar informado y autorizarlo. De la ubicación se guarda únicamente la última posición. De cada entrega marcada se guardan la dirección, la nota, el punto y la hora.
+- La ubicación se comparte durante el turno (en el navegador, solo con la página en pantalla). El mensajero debe estar informado y autorizarlo. De la ubicación se guarda únicamente la última posición. De cada entrega marcada se guardan la dirección, la nota, el punto y la hora.
 - Se tratan datos personales y ubicación: hace falta una política de tratamiento de datos (Ley 1581 de 2012) y autorización de los mensajeros.
 - El registro es abierto: no se verifica el correo ni que la empresa sea real. No hay recuperación de contraseña.
 - Los mapas, el buscador y las rutas usan servicios gratuitos (OpenStreetMap, ArcGIS, OSRM). Revisa sus condiciones antes de un uso comercial.

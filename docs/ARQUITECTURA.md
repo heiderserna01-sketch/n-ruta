@@ -44,6 +44,8 @@ Los scripts son clásicos y comparten variables globales; el orden en `index.htm
 | `equipo.js` | Mensajeros, zonas y mapa en tiempo real |
 | `contratos.js` | Solicitudes de mensajeros y postulaciones |
 | `cuenta.js` | Acceso, registro, menú por rol, ubicación compartida, tema |
+| `nativo.js` | Puente con las apps: envío de ubicación, voz, pantalla encendida |
+| `movil/` | Apps de Android e iPhone (Capacitor sobre la misma web) |
 | `servidor.js` | Servidor local de archivos (lista blanca) |
 
 ## Roles y pantallas
@@ -108,7 +110,9 @@ Migración `turnos` (tabla `turnos`, columnas `turno_entrada` y `turno_salida` e
 | `marcar_turno(accion, mensajero)` | `mensajero` | Un ingreso por día; la salida solo al cumplir el turno |
 | `marcar_turno(accion, mensajero)` | `admin` | Ingreso o salida en cualquier momento |
 
-La base solo acepta la ubicación con un turno abierto y no deja borrarla mientras dure. Si nadie marca la salida, el turno vence 2 horas después de cumplido. El mensajero no tiene interruptor y no puede cerrar sesión con un turno abierto. Con la app cerrada o fuera de pantalla no se envía ubicación: el administrador ve "Sin señal".
+La base solo acepta la ubicación con un turno abierto y no deja borrarla mientras dure. Si nadie marca la salida, el turno vence 2 horas después de cumplido. El mensajero no tiene interruptor y no puede cerrar sesión con un turno abierto. En el navegador, con la página fuera de pantalla no se envía ubicación: el administrador ve "Sin señal".
+
+**En las apps** (pendiente de la migración `rastreo`), un servicio propio (`RastreoService.java`, `Rastreo.swift`) envía cada 10 s con la pantalla apagada o con Waze al frente. No usa la sesión: al iniciar el turno la app pide una llave con `crear_llave_rastreo` y el servicio llama `reportar_posicion(llave, …)`, que solo acepta posiciones con el turno abierto y responde `false` cuando termina, con lo que el servicio se apaga. De la llave se guarda solo su huella.
 
 ## Datos guardados en el navegador
 

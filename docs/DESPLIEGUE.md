@@ -45,6 +45,33 @@ git push origin main main:gh-pages
 
 GitHub Pages sirve **todos** los archivos del repositorio, incluida esta carpeta.
 
+## Apps de Android y iPhone
+
+Las dos usan la misma web (`movil/copiar.js` la copia a `movil/www`) y agregan el envío de ubicación durante el turno. Después de cambiar la web hay que volver a generarlas.
+
+**Para que envíen la ubicación con la pantalla apagada** la base necesita la migración `rastreo` (`supabase/migrations/rastreo.sql`, se deshace con `supabase/reversas/rastreo.sql`). Sin ella la app usa la ubicación del navegador, que solo funciona en pantalla.
+
+### Android
+
+```
+cd movil && npm ci && npm run preparar
+cd android && ./gradlew assembleRelease     # necesita Android Studio
+```
+
+El instalador queda en `movil/android/app/build/outputs/apk/release/`. Para publicarlo se copia a `descargas/n-ruta.apk`, subiendo antes `versionCode` en `app/build.gradle`.
+
+**Firma:** la llave está fuera del repositorio, en `<carpeta del usuario>/n-ruta-firma/` (`n-ruta.keystore` y `firma.properties`). **Haz copia de esa carpeta:** sin ella no se pueden publicar actualizaciones de la app instalada. Nunca la subas a GitHub.
+
+**Google Play:** cuenta de desarrollador (US$25, un pago). Las cuentas personales nuevas deben hacer una [prueba cerrada con 12 personas durante 14 días](https://support.google.com/googleplay/android-developer/answer/14151465) antes de publicar. Play pide el paquete `.aab` (`./gradlew bundleRelease`), una política de privacidad publicada y declarar el uso de ubicación en primer plano con su video.
+
+### iPhone
+
+`.github/workflows/ios.yml` compila la app y la prueba en un iPhone simulado en cada cambio de `movil/`. No la firma ni la publica.
+
+Para App Store o TestFlight hace falta la [cuenta de Apple Developer](https://developer.apple.com/support/enrollment/) (US$99 al año) y compilar con Xcode 27 o posterior (`npm run preparar-ios` y abrir `movil/ios/App/App.xcodeproj` en una Mac, o agregar la firma al flujo de GitHub con los certificados como secretos).
+
+A diferencia de Android, si la persona cierra la app deslizándola, iPhone deja de enviar la ubicación.
+
 ## Base de datos desde cero
 
 1. Crea un proyecto en Supabase.
