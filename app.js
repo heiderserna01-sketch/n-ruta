@@ -10,6 +10,7 @@ const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones'];
 
 // ruta = { inicio, paradas, regresar, metros, segundos, geometria, aproximada, fallidas }
 let ruta = null;
+let lineaRuta = null;
 
 const mapa = window.L ? L.map('mapa', { attributionControl: false }).setView([4.6, -74.1], 6) : null;
 let capa = null;
@@ -255,6 +256,7 @@ function mover(i, salto) {
 
 function pintar(encuadrar) {
   guardar();
+  Salida.cerrar();
   $('resultado').hidden = !ruta;
   if (mapa) capa.clearLayers();
   if (!ruta) return;
@@ -282,7 +284,7 @@ function pintar(encuadrar) {
   const porTramo = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 4 : 10;
   const destinos = ruta.regresar && pendientes.length ? [...pendientes, ruta.inicio] : pendientes;
   $('navegar').replaceChildren(
-    ...(pendientes.length ? [boton('Iniciar ruta', () => Navegacion.iniciar(), 'navegar', 'iniciar')] : []),
+    ...(pendientes.length ? [boton('Iniciar ruta', () => Salida.abrir(), 'navegar', 'iniciar')] : []),
     ...NR.enlacesMaps(destinos, porTramo, $('vehiculo').value).map((t) => {
       const fin = Math.min(t.hasta, pendientes.length);
       const tramo = t.desde > pendientes.length ? 'regreso'
@@ -310,7 +312,7 @@ function pintar(encuadrar) {
       const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
         p.entregada ? boton('Deshacer', alternar, 'deshacer') : boton('Entregada', alternar, 'check', 'entregar'),
-        ...(p.entregada ? [] : [boton('Guiar', () => Navegacion.iniciar(p), 'navegar')]),
+        ...(p.entregada ? [] : [boton('Guiar', () => Salida.abrir(p), 'navegar')]),
         waze,
         maps,
         boton('', () => mover(i, -1), 'subir', 'orden', 'Subir'),
@@ -326,8 +328,8 @@ function pintar(encuadrar) {
   marcador(ruta.inicio, 'S', 'inicio');
   ruta.paradas.forEach((p, i) =>
     marcador(p, String(i + 1), p.entregada ? 'entregada' : p.dudosa ? 'dudosa' : ''));
-  const linea = L.polyline(ruta.geometria, { color: '#5b5bf0', weight: 5, opacity: 0.85 }).addTo(capa);
-  if (encuadrar) encuadrarEn(mapa, linea.getBounds(), { maxZoom: 16 });
+  lineaRuta = L.polyline(ruta.geometria, { color: '#5b5bf0', weight: 5, opacity: 0.85 }).addTo(capa);
+  if (encuadrar) encuadrarEn(mapa, lineaRuta.getBounds(), { maxZoom: 16 });
 }
 
 async function ocupado(tarea) {

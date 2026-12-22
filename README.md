@@ -10,7 +10,7 @@ App web para mensajeros: pegas varias direcciones y arma la ruta.
 - **Empresa o tienda (administrador):** crea mensajeros, les asigna zona (Norte, Sur, Oriente, Occidente), los ve en el mapa en tiempo real, tiene un dashboard con el histórico de entregas por mensajero y publica solicitudes de mensajeros.
 - **Mensajero de empresa:** lo crea el administrador; hace rutas y comparte su ubicación.
 
-Con la ruta creada, **Iniciar ruta** guía entrega por entrega con indicaciones y voz. No tiene información de tráfico y calcula recorridos de carro; la pantalla debe quedar encendida y con la app abierta.
+Con la ruta creada, **Iniciar ruta** deja elegir: Waze o Google Maps (con tráfico en vivo) o la guía por voz de N-ruta, entrega por entrega. La guía propia no tiene tráfico y calcula recorridos de carro; la pantalla debe quedar encendida y con la app abierta.
 
 ## Cómo está hecha
 

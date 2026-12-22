@@ -87,6 +87,23 @@ assert.deepStrictEqual(tramos.map((t) => [t.desde, t.hasta]), [[1, 4], [5, 8], [
   await marcar('pendiente');
   assert.deepStrictEqual(cola(), ['pendiente']);
 
+  // Tráfico: validación de la petición y traducción de la respuesta de TomTom (formato de su documentación).
+  const { validar, urlRuta, normalizar } = await import('./supabase/functions/trafico/tomtom.ts');
+  const dos = [{ lat: 6.2, lng: -75.5 }, { lat: 6.3, lng: -75.6 }];
+  assert.strictEqual(validar({ puntos: dos, vehiculo: 'bicycling' }), null);
+  assert.strictEqual(validar({ puntos: [dos[0]], vehiculo: 'driving' }), null);
+  assert.strictEqual(validar({ puntos: [dos[0], { lat: 'x', lng: 1 }], vehiculo: 'driving' }), null);
+  const url = urlRuta(validar({ puntos: dos, vehiculo: 'two-wheeler' }), 'CLAVE');
+  assert.ok(url.startsWith('https://api.tomtom.com/routing/1/calculateRoute/6.200000,-75.500000:6.300000,-75.600000/json?'));
+  assert.ok(url.includes('travelMode=motorcycle') && url.includes('traffic=true') && url.includes('sectionType=traffic'));
+  const punto = (latitude, longitude) => ({ latitude, longitude });
+  assert.deepStrictEqual(normalizar({ routes: [{
+    summary: { lengthInMeters: 1147, travelTimeInSeconds: 161, trafficDelayInSeconds: 15 },
+    legs: [{ points: [punto(1, 2), punto(3, 4)] }, { points: [punto(3, 4), punto(5, 6)] }],
+    sections: [{ sectionType: 'TRAVEL_MODE', startPointIndex: 0, endPointIndex: 3 },
+      { sectionType: 'TRAFFIC', startPointIndex: 1, endPointIndex: 2, magnitudeOfDelay: 2 }],
+  }] }), { metros: 1147, segundos: 161, demora: 15, linea: [[1, 2], [3, 4], [3, 4], [5, 6]], tramos: [{ desde: 1, hasta: 2, magnitud: 2 }] });
+
   console.log(`Todo bien. Peor ruta frente a la óptima: +${((peor - 1) * 100).toFixed(1)}%`);
 })().catch((e) => {
   console.error(e);

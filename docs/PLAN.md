@@ -68,5 +68,8 @@ Cada fase termina con pruebas, documentación al día y tu revisión.
   - Política de seguridad de contenido, integridad de librerías y atribución de OSRM.
   - Configuración central en `config.js`; migraciones separadas; la prueba de permisos ya no apunta a producción.
 
+- **Tráfico al iniciar ruta:** panel "Antes de salir" con Waze y Google Maps (tráfico en vivo).
+
 ### Pendiente
+- Conectar TomTom (falta la clave) para ver el tráfico dentro del mapa de N-ruta.
 Fases 2 a 8, según la tabla de arriba.

@@ -9,7 +9,7 @@ Estado al cierre de la fase 1 (auditoría y estabilización), 22 de diciembre de
 | Interfaz | HTML, CSS y JavaScript sin framework ni compilación | Sin `package.json` ni dependencias instaladas |
 | Mapas | Leaflet 1.9.4 (unpkg) con teselas de OpenStreetMap | Con verificación de integridad (SRI) |
 | Cliente de datos | supabase-js 2.121.0 (jsDelivr) | Con SRI |
-| Cuentas y datos | Supabase: Auth, Postgres 17 con RLS, Realtime, 1 Edge Function (Deno) | Proyecto `sberxcciqramfewgtayg`, us-east-1, plan gratuito |
+| Cuentas y datos | Supabase: Auth, Postgres 17 con RLS, Realtime, 2 Edge Functions (Deno) | Proyecto `sberxcciqramfewgtayg`, us-east-1, plan gratuito |
 | Publicación | GitHub Pages desde la rama `gh-pages` | Ver limitación en [DESPLIEGUE.md](DESPLIEGUE.md) |
 
 **Decisión:** se conserva el stack. Para las fases 2 a 4 alcanza: la lógica sensible puede vivir en Postgres (RLS, funciones) y en Edge Functions. Se revisará si la interfaz necesita un paso de compilación cuando haya muchas pantallas (tablas, filtros, superadministrador).
@@ -22,6 +22,8 @@ flowchart LR
   N --> G[ArcGIS: ubicar direcciones]
   N --> O[OSRM: matriz y recorridos]
   N --> T[OpenStreetMap: mapa]
+  N -->|vista previa con tráfico| R[Edge Function trafico]
+  R -.->|pendiente de clave| TT[TomTom]
 ```
 
 ## Módulos
@@ -36,6 +38,7 @@ Los scripts son clásicos y comparten variables globales; el orden en `index.htm
 | `app.js` | Ruta del día: ubicar, ordenar, trazar, lista y mapa |
 | `historial.js` | Cola de entregas marcadas; reintenta sin señal |
 | `navegar.js` | Modo "Iniciar ruta": guiado con voz |
+| `salida.js` | Panel "Antes de salir": tráfico en el mapa y con qué navegar |
 | `tablero.js` | Dashboard e histórico por mensajero |
 | `equipo.js` | Mensajeros, zonas y mapa en tiempo real |
 | `contratos.js` | Solicitudes de mensajeros y postulaciones |
@@ -61,6 +64,10 @@ Los scripts son clásicos y comparten variables globales; el orden en `index.htm
 | `registro` | Público | `tipo` (`independiente`/`empresa`), `nombre`, `correo`, `clave`, `telefono`, `ciudad`; empresa: `empresa`, `tipoEmpresa`; independiente: `vehiculo` |
 | `crear-mensajero` | `admin` | `nombre`, `correo`, `clave`, `telefono`, `zona`, `vehiculo` |
 | `editar-mensajero` | `admin` de la misma empresa | `id` y alguno de `zona`, `activo`, `clave` |
+
+### Edge Function `POST /functions/v1/trafico`
+
+Solo usuarios con sesión y cuenta activa. Recibe `vehiculo` (`two-wheeler` o `driving`) y `puntos` (`lat`, `lng`; de 2 a 82). Devuelve `metros`, `segundos`, `demora`, `linea` y `tramos` congestionados, o `{"pendiente": true}` si no hay clave. No guarda nada.
 
 ### Datos (API REST de Supabase, protegida por RLS)
 
@@ -107,8 +114,11 @@ El aislamiento entre empresas se hace con RLS sobre `privado.mi_rol()` y `privad
 | [ArcGIS World Geocoding](https://developers.arcgis.com/documentation/mapping-apis-and-services/geocoding/services/geocoding-service/) | Ubicar direcciones | Guardar resultados exige `forStorage=true` con cuenta. Hoy se usa sin cuenta y **sí se guardan**: hay que resolverlo |
 | [OSRM, servidor de demostración](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | Orden, recorrido y giros | Sin garantías; no puede quedar detrás de un cobro; exige citar la fuente; solo calcula en modo carro |
 | [Teselas de OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) | Mapa | Sin garantías; prohíbe descargar para uso sin conexión |
-| Google Maps y Waze | Enlaces para abrir la navegación | Solo enlaces, sin API |
+| Google Maps y Waze | Navegación con tráfico en vivo | Solo enlaces, sin API |
+| [TomTom Routing](https://developer.tomtom.com/terms-and-conditions) | Tráfico en la vista previa (**pendiente de clave**) | Sus términos (cláusulas 2.1 y 11.4) excluyen el guiado giro a giro sin acuerdo escrito y limitan el almacenamiento: no se usa en la guía de N-ruta ni se guarda |
 | Geolocalización, Wake Lock y voz del navegador | GPS, pantalla encendida, instrucciones | Una web no sigue el GPS con la app cerrada o la pantalla apagada |
+
+**Tráfico.** Al conectar TomTom se le envían las coordenadas del mensajero y de sus paradas (sin direcciones ni nombres): debe figurar en la política de datos. Google no sirve para esto porque [prohíbe usar sus rutas sobre mapas que no son de Google](https://cloud.google.com/maps-platform/terms). Antes de cobrar conviene que TomTom confirme por escrito que la vista previa es un uso permitido en una app que además tiene guiado propio.
 
 ## Pruebas
 

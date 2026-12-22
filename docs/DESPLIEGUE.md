@@ -7,6 +7,7 @@
 | `config.js` | `supabaseUrl`, `supabaseKey` | Proyecto de Supabase (clave *publishable*) | No |
 | `config.js` | `geocodificador`, `enrutador`, `teselas` | Proveedores de mapas | No |
 | Edge Function | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Las entrega Supabase automáticamente | **Sí** |
+| Edge Function `trafico` | `TOMTOM_API_KEY` | Tráfico en el mapa | **Sí** |
 | `prueba-supabase.js` | `NR_SUPABASE_URL`, `NR_SUPABASE_KEY` | Proyecto **de pruebas** | No |
 | `servidor.js` | `PORT` (5173), `HOST` (127.0.0.1) | Servidor local | No |
 
@@ -17,6 +18,14 @@ Si cambias un proveedor en `config.js`, agrégalo a la `Content-Security-Policy`
 ```
 curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A
 ```
+
+## Conectar el tráfico
+
+1. Crea una cuenta en <https://developer.tomtom.com> (el plan gratuito [no pide tarjeta](https://developer.tomtom.com/pricing) e incluye 20.000 rutas al mes) y copia la clave.
+2. En Supabase, proyecto `n-ruta`, **Edge Functions → Secrets**, agrega `TOMTOM_API_KEY` con esa clave.
+3. En N-ruta toca **Iniciar ruta**: debe aparecer el tiempo con tráfico y los trancones en el mapa.
+
+La clave no va en el código ni en `config.js`.
 
 ## Publicar
 
@@ -31,7 +40,7 @@ GitHub Pages sirve **todos** los archivos del repositorio, incluida esta carpeta
 
 1. Crea un proyecto en Supabase.
 2. Aplica en orden los archivos de `supabase/migrations/`.
-3. Publica `supabase/functions/cuentas` con la verificación JWT apagada.
+3. Publica `supabase/functions/cuentas` y `supabase/functions/trafico` con la verificación JWT apagada (cada una valida la sesión).
 4. Cambia `supabaseUrl` y `supabaseKey` en `config.js`, y el dominio en la CSP de `index.html`.
 
 ## Respaldo y reversión
@@ -53,6 +62,7 @@ GitHub Pages sirve **todos** los archivos del repositorio, incluida esta carpeta
 | --- | --- | --- |
 | Supabase (cuentas, datos, tiempo real) | Conectada y probada | Entorno de pruebas y copias |
 | ArcGIS, OSRM, OpenStreetMap | Conectadas y probadas | Proveedor con licencia comercial |
+| Tráfico (TomTom) | Pendiente de conexión | `TOMTOM_API_KEY`; probada solo con una respuesta simulada |
 | Correo (SMTP) | Pendiente de conexión | Cuenta del proveedor y dominio |
 | WhatsApp Business Platform | Pendiente de conexión | Cuenta verificada de Meta, número y plantillas aprobadas |
 | Pasarela de pagos | Pendiente de conexión | Elegir pasarela y cuenta de comercio |
