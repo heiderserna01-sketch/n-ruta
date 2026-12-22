@@ -10,6 +10,10 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+// El correo se envía con Resend (secretos RESEND_API_KEY y CORREO_REMITENTE). SITIO_URL es la página pública de N-ruta.
+const SITIO = (Deno.env.get('SITIO_URL') ?? 'https://heiderserna01-sketch.github.io/n-ruta/').replace(/\/?$/, '/');
+// Las cuentas de la prueba automática (prueba-supabase.js) usan este dominio, que no existe: no se verifica ni recibe correos.
+const DOMINIO_PRUEBAS = 'prueba-nruta.co';
 const ZONAS = ['Norte', 'Sur', 'Oriente', 'Occidente'];
 const VEHICULOS = ['Moto', 'Carro', 'Bicicleta'];
 
@@ -32,8 +36,74 @@ function clave(valor: unknown) {
   return valor;
 }
 
+// Verifica que el dominio del correo exista y pueda recibir mensajes. Si no se puede consultar, no bloquea el registro.
+async function dominioRecibeCorreo(correo: string) {
+  const dominio = correo.split('@')[1] ?? '';
+  if (dominio === DOMINIO_PRUEBAS) return true;
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dominio)) return false;
+  try {
+    const mx = await Deno.resolveDns(dominio, 'MX');
+    // Un MX vacío (".") es la forma de declarar que el dominio no recibe correo.
+    return mx.some((r) => r.exchange.replace(/\.$/, '') !== '');
+  } catch (e) {
+    if (!(e instanceof Deno.errors.NotFound)) return true;
+  }
+  try {
+    return (await Deno.resolveDns(dominio, 'A')).length > 0; // sin MX, el correo va al servidor del dominio
+  } catch (e) {
+    return !(e instanceof Deno.errors.NotFound);
+  }
+}
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function enviarCorreo(para: string, asunto: string, titulo: string, cuerpo: string, boton: { texto: string; url: string }) {
+  const llave = Deno.env.get('RESEND_API_KEY');
+  const de = Deno.env.get('CORREO_REMITENTE');
+  if (!llave || !de) return console.error('Correo sin configurar: faltan RESEND_API_KEY y CORREO_REMITENTE.');
+  const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#10243f">
+    <h2 style="color:#0b5fff">${esc(titulo)}</h2><p style="line-height:1.5">${esc(cuerpo)}</p>
+    <p><a href="${esc(boton.url)}" style="display:inline-block;background:#0b5fff;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">${esc(boton.texto)}</a></p>
+    <p style="color:#6b7a90;font-size:12px">N-ruta · Rutas para mensajeros</p></div>`;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${llave}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: de, to: [para], subject: asunto, html }),
+  });
+  if (!r.ok) console.error('No se pudo enviar el correo:', r.status, await r.text());
+}
+
+// Un fallo del correo no debe deshacer una cuenta ya creada.
+async function darBienvenida(correo: string, nombre: string) {
+  if (correo.endsWith(`@${DOMINIO_PRUEBAS}`)) return;
+  try {
+    await enviarCorreo(correo, 'Bienvenido a N-ruta', `¡Hola, ${nombre}!`,
+      'Tu cuenta en N-ruta está lista. Ya puedes organizar tus entregas, trazar la ruta más corta y llevar el control de tu día.',
+      { texto: 'Abrir N-ruta', url: SITIO });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+// Responde siempre lo mismo, exista o no la cuenta, para no revelar quién está registrado.
+async function recuperar(d: Record<string, unknown>) {
+  const correo = texto(d.correo, 'correo').toLowerCase();
+  const { data: perfil } = await admin.from('perfiles').select('id, nombre, activo').eq('correo', correo).maybeSingle();
+  if (!perfil?.activo || correo.endsWith(`@${DOMINIO_PRUEBAS}`)) return;
+  // Un correo por minuto por cuenta: evita usarlo para llenar la bandeja de otra persona.
+  const { data: u } = await admin.auth.admin.getUserById(perfil.id);
+  const ultimo = u.user?.recovery_sent_at ? Date.parse(u.user.recovery_sent_at) : 0;
+  if (Date.now() - ultimo < 60_000) return;
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email: correo, options: { redirectTo: SITIO } });
+  if (error || !data.properties?.action_link) return console.error(error);
+  await enviarCorreo(correo, 'Restablece tu contraseña de N-ruta', 'Restablece tu contraseña',
+    `Hola, ${perfil.nombre}. Recibimos una solicitud para cambiar tu contraseña. El enlace funciona una sola vez y vence en 1 hora. Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.`,
+    { texto: 'Elegir nueva contraseña', url: data.properties.action_link });
+}
+
 async function crearUsuario(d: Record<string, unknown>, rol: string, empresaId: number | null, ciudad: string) {
   const correo = texto(d.correo, 'correo').toLowerCase();
+  exigir(await dominioRecibeCorreo(correo), 'Ese correo no existe o no puede recibir mensajes. Revísalo.');
   const perfil = {
     nombre: texto(d.nombre, 'nombre'),
     correo,
@@ -54,6 +124,7 @@ async function crearUsuario(d: Record<string, unknown>, rol: string, empresaId: 
     await admin.auth.admin.deleteUser(data.user.id);
     throw r.error;
   }
+  await darBienvenida(correo, perfil.nombre);
 }
 
 async function registrar(d: Record<string, unknown>) {
@@ -113,6 +184,7 @@ Deno.serve(async (req) => {
     exigir(req.method === 'POST', 'No encontrado.', 404);
     const d = await req.json();
     if (d.accion === 'registro') await registrar(d);
+    else if (d.accion === 'recuperar') await recuperar(d);
     else if (d.accion === 'crear-mensajero') {
       const yo = await jefeDe(req);
       await crearUsuario(d, 'mensajero', yo.empresa_id, yo.ciudad);

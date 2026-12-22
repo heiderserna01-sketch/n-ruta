@@ -66,6 +66,23 @@
       <label>Contraseña <input name="clave" type="password" required autocomplete="current-password"></label>
       <button>Entrar</button>
       <button type="button" class="secundario" data-ver="form-registro">Crear una cuenta</button>
+      <button type="button" class="enlace" data-ver="form-olvido">¿Olvidaste tu contraseña?</button>
+      <p class="error" role="alert"></p>
+    </form>
+
+    <form id="form-olvido" class="tarjeta" hidden>
+      <h2>Recuperar contraseña</h2>
+      <p class="ayuda">Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.</p>
+      <label>Correo <input name="correo" type="email" required autocomplete="username"></label>
+      <button>Enviar enlace</button>
+      <button type="button" class="secundario" data-ver="form-entrar">Volver a ingresar</button>
+      <p class="error" role="alert"></p>
+    </form>
+
+    <form id="form-nueva" class="tarjeta" hidden>
+      <h2>Elige tu nueva contraseña</h2>
+      <label>Nueva (mínimo 8) <input name="nueva" type="password" minlength="8" required autocomplete="new-password"></label>
+      <button>Guardar y entrar</button>
       <p class="error" role="alert"></p>
     </form>
 

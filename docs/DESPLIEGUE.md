@@ -8,6 +8,8 @@
 | `config.js` | `geocodificador`, `enrutador`, `teselas` | Proveedores de mapas | No |
 | Edge Function | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Las entrega Supabase automáticamente | **Sí** |
 | Edge Function `trafico` | `TOMTOM_API_KEY` | Tráfico en el mapa | **Sí** |
+| Edge Function `cuentas` | `RESEND_API_KEY`, `CORREO_REMITENTE` | Correos de bienvenida y recuperación de contraseña | **Sí** |
+| Edge Function `cuentas` | `SITIO_URL` (opcional) | Página pública a la que lleva el enlace del correo; por defecto la de GitHub Pages | No |
 | `prueba-supabase.js` | `NR_SUPABASE_URL`, `NR_SUPABASE_KEY` | Proyecto **de pruebas** | No |
 | `servidor.js` | `PORT` (5173), `HOST` (127.0.0.1) | Servidor local | No |
 
@@ -26,6 +28,15 @@ curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A
 3. En N-ruta toca **Iniciar ruta**: debe aparecer el tiempo con tráfico y los trancones en el mapa.
 
 La clave no va en el código ni en `config.js`.
+
+## Conectar el correo (bienvenida y recuperar contraseña)
+
+1. Crea una cuenta en <https://resend.com> y verifica un dominio propio. Sin dominio verificado, Resend solo entrega al correo de la cuenta de Resend, y los usuarios no recibirían nada.
+2. En Supabase, **Edge Functions → Secrets**, agrega `RESEND_API_KEY` y `CORREO_REMITENTE` (por ejemplo `N-ruta <hola@tudominio.com>`).
+3. En Supabase, **Authentication → URL Configuration → Redirect URLs**, agrega la página pública (`https://heiderserna01-sketch.github.io/n-ruta/`). Sin eso, el enlace del correo no devuelve a N-ruta.
+4. Vuelve a publicar la función `cuentas`.
+
+Al registrarse se comprueba que el dominio del correo exista y reciba mensajes (registros MX); no se puede saber si el buzón concreto existe, por eso se envía la bienvenida. Un fallo del correo no cancela el registro. «¿Olvidaste tu contraseña?» responde igual exista o no la cuenta, manda un correo por minuto como máximo por cuenta y el enlace es de un solo uso (1 hora).
 
 ## Probar la base sin tocar Supabase
 

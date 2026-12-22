@@ -50,6 +50,7 @@ button:hover, .boton:hover { filter: brightness(1.07); }
 button:active, .boton:active { transform: scale(.98); }
 button:disabled { opacity: .5; cursor: wait; }
 .secundario { background: var(--suave); color: var(--texto); }
+.enlace { background: none; color: var(--marca); font-weight: 600; font-size: .9rem; }
 .redondo { width: 40px; height: 40px; margin: 0; padding: 0; flex: none; background: var(--suave); color: var(--texto); }
 .fila { display: flex; gap: 8px; }
 .fila > * { flex: 1; min-width: 0; }

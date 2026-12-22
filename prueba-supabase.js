@@ -42,6 +42,9 @@ const contratos = (u) => ok(llamar(u.token, 'POST', '/rest/v1/rpc/contratos', {}
   await ok(funcion(null, { accion: 'registro', tipo: 'empresa', empresa: 'Prueba B', tipoEmpresa: 'tienda', ...persona('otro') }));
   await ok(funcion(null, { accion: 'registro', tipo: 'independiente', rol: 'admin', ...persona('libre') }));
   await falla(funcion(null, { accion: 'registro', tipo: 'independiente', ...persona('libre') }));
+  // Un dominio inexistente se rechaza; recuperar la contraseña responde igual exista o no la cuenta.
+  await falla(funcion(null, { accion: 'registro', tipo: 'independiente', ...persona('falso'), correo: `falso-${marca}@dominio-que-no-existe-nruta.invalid` }));
+  await ok(funcion(null, { accion: 'recuperar', correo: correo('nadie') }));
   const [jefe, otro, libre] = [await entrar('jefe'), await entrar('otro'), await entrar('libre')];
 
   await falla(funcion(libre.token, { accion: 'crear-mensajero', ...persona('colado') }));

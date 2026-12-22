@@ -2,6 +2,7 @@
 // Acceso, menú según el tipo de cuenta y envío de la ubicación del mensajero.
 
 const ZONAS = ['Norte', 'Sur', 'Oriente', 'Occidente'];
+const FORMULARIOS = ['form-entrar', 'form-registro', 'form-olvido', 'form-nueva'];
 
 function formulario(id, enviar) {
   const form = $(id);
@@ -212,7 +213,8 @@ for (const s of document.querySelectorAll('[data-zonas]')) {
 }
 for (const b of document.querySelectorAll('[data-ver]')) {
   b.onclick = () => {
-    for (const id of ['form-entrar', 'form-registro']) $(id).hidden = id !== b.dataset.ver;
+    for (const id of FORMULARIOS) $(id).hidden = id !== b.dataset.ver;
+    for (const a of document.querySelectorAll('[role=alert]')) a.textContent = '';
   };
 }
 // Botón de ojo para ver la contraseña que se está escribiendo.
@@ -274,10 +276,34 @@ for (const asa of document.querySelectorAll('.asa')) {
 const iniciarSesion = async () => entrar(await pedir('GET', '/api/yo'));
 formulario('form-entrar', async (datos) => { await pedir('POST', '/api/entrar', datos); await iniciarSesion(); });
 formulario('form-registro', async (datos) => { await pedir('POST', '/api/registro', datos); await iniciarSesion(); });
+formulario('form-olvido', async (datos, form) => {
+  await pedir('POST', '/api/recuperar', datos);
+  form.querySelector('[role=alert]').textContent = 'Si ese correo está registrado, te enviamos un enlace. Revisa también el spam; el enlace vence en 1 hora.';
+});
+formulario('form-nueva', async (datos) => {
+  await pedir('POST', '/api/nueva-clave', datos);
+  history.replaceState(null, '', location.pathname + location.search);
+  await iniciarSesion();
+});
 formulario('form-clave', async (datos, form) => {
   await pedir('POST', '/api/clave', datos);
   form.reset();
   form.querySelector('[role=alert]').textContent = 'Contraseña actualizada ✅';
 });
 
-iniciarSesion().catch(() => { $('acceso').hidden = false; });
+// Con el enlace del correo no se entra directo: primero se elige la contraseña nueva.
+function mostrarAcceso(formulario) {
+  $('acceso').hidden = false;
+  for (const id of FORMULARIOS) $(id).hidden = id !== formulario;
+}
+if (ENLACE_CLAVE.recuperando) {
+  sb.auth.getSession().then(({ data }) => mostrarAcceso(data.session ? 'form-nueva' : 'form-olvido'));
+} else {
+  iniciarSesion().catch(() => {
+    if (ENLACE_CLAVE.vencido) {
+      mostrarAcceso('form-olvido');
+      $('form-olvido').querySelector('[role=alert]').textContent = 'Ese enlace ya se usó o venció. Pide uno nuevo.';
+      history.replaceState(null, '', location.pathname + location.search);
+    } else $('acceso').hidden = false;
+  });
+}

@@ -1,6 +1,9 @@
 'use strict';
 // Conexión con Supabase. La clave "publishable" es pública por diseño: el acceso lo controlan las reglas RLS.
 
+// El enlace del correo de recuperación trae la sesión en la dirección; supabase-js la borra al leerla, así que se mira antes.
+const ENLACE_CLAVE = { recuperando: /[#&]type=recovery/.test(location.hash), vencido: /[#&]error_code=otp_expired/.test(location.hash) };
+
 const sb = supabase.createClient(NR_CONFIG.supabaseUrl, NR_CONFIG.supabaseKey);
 
 // Conserva el código del error: permite distinguir un rechazo definitivo de un corte de señal.
@@ -61,6 +64,15 @@ async function pedir(metodo, url, datos = {}) {
     case 'POST registro':
       await funcion({ ...datos, accion: 'registro' });
       return entrarCon(datos.correo, datos.clave);
+    case 'POST recuperar':
+      return funcion({ correo: datos.correo, accion: 'recuperar' });
+    case 'POST nueva-clave': {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) throw new Error('El enlace venció. Pide uno nuevo.');
+      const { error } = await sb.auth.updateUser({ password: datos.nueva });
+      if (error) throw new Error('No se pudo cambiar. Usa una contraseña distinta, de mínimo 8 caracteres.');
+      return;
+    }
     case 'POST entrar':
       return entrarCon(datos.correo, datos.clave);
     case 'POST salir':
