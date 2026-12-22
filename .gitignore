@@ -5,3 +5,6 @@ node_modules/
 .env
 # Registro de riesgos de seguridad: se queda en el computador (el repositorio es público)
 docs/privado/
+
+# App Android: se generan al construir
+movil/www/

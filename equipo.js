@@ -159,5 +159,5 @@ const Equipo = (() => {
     });
   }
 
-  return { iniciar, mostrar };
+  return { iniciar, mostrar, senal, enLinea, turnoDe };
 })();

@@ -27,16 +27,31 @@ const Ubicacion = (() => {
   let reloj = null;
   let ultima = null;
   let pantalla = null;
+  let deseada = false; // hay turno abierto
+  let ocupada = false;
+  let llave = null; // para el servicio de Android; se reutiliza durante el turno
+  let reintento = 0;
+  let enFondo = false; // el servicio de Android está enviando
+
+  // El aviso del turno dice la verdad sobre lo que pasa al salir de la app.
+  const avisoWeb = $('turno-abierto-aviso').textContent;
+  const avisar = (fondo) => {
+    enFondo = fondo;
+    $('turno-abierto-aviso').textContent = fondo
+      ? 'Puedes apagar la pantalla o usar Waze: la ubicación sigue activa mientras veas el aviso de N-ruta en las notificaciones.'
+      : avisoWeb;
+  };
 
   const decir = (t) => { $('ubicacion-estado').textContent = t; };
+  const avance = () => {
+    const paradas = ruta?.paradas || [];
+    return { total: paradas.length, entregadas: paradas.filter((p) => p.entregada).length };
+  };
 
   async function enviar() {
     if (!ultima) return;
-    const paradas = ruta?.paradas || [];
     try {
-      await pedir('POST', '/api/posicion', {
-        ...ultima, total: paradas.length, entregadas: paradas.filter((p) => p.entregada).length,
-      });
+      await pedir('POST', '/api/posicion', { ...ultima, ...avance() });
       decir(`Ubicación activa. Último envío: ${new Date().toLocaleTimeString('es-CO')}`);
     } catch (e) {
       decir(`No se pudo enviar la ubicación: ${e.message}`);
@@ -58,6 +73,15 @@ const Ubicacion = (() => {
   }
 
   function detener(mensaje) {
+    deseada = false;
+    llave = null;
+    reintento = 0;
+    avisar(false);
+    Nativo.rastreo?.detener().catch(() => {});
+    detenerWeb(mensaje);
+  }
+
+  function detenerWeb(mensaje) {
     if (vigia !== null) navigator.geolocation.clearWatch(vigia);
     clearInterval(reloj);
     pantalla?.release();
@@ -65,14 +89,56 @@ const Ubicacion = (() => {
     decir(mensaje || 'Fuera de turno tu empresa no ve dónde estás.');
   }
 
+  // App Android: el servicio sigue enviando con la pantalla apagada o con Waze al frente.
+  async function empezarEnApp() {
+    if (ocupada) return;
+    ocupada = true;
+    try {
+      let estado = await Nativo.rastreo.estado();
+      if (!estado.activo) {
+        // Si falló (sin permiso o sin servidor) se reintenta cada minuto, no cada 10 s.
+        if (Date.now() < reintento) return;
+        reintento = Date.now() + 60000;
+        llave ||= await resultado(sb.rpc('crear_llave_rastreo'));
+        if (!deseada) return;
+        await Nativo.rastreo.iniciar({
+          url: NR_CONFIG.supabaseUrl, apikey: NR_CONFIG.supabaseKey, llave, ...avance(),
+        });
+        estado = await Nativo.rastreo.estado();
+      }
+      if (!deseada) return Nativo.rastreo.detener();
+      await Nativo.rastreo.actualizar(avance());
+      avisar(true);
+      detenerWeb(estado.error
+        || (estado.ultimoEnvio
+          ? `Ubicación activa. Último envío: ${new Date(estado.ultimoEnvio).toLocaleTimeString('es-CO')}`
+          : 'Buscando tu ubicación…'));
+    } catch (e) {
+      // Sin servidor o sin permiso: al menos se envía mientras la app esté en pantalla.
+      avisar(false);
+      if (deseada) empezarWeb();
+    } finally {
+      ocupada = false;
+    }
+  }
+
   function empezar() {
+    deseada = true;
+    if (Nativo.app) empezarEnApp();
+    else empezarWeb();
+  }
+
+  // El texto de la app se refresca más seguido que el turno.
+  if (Nativo.app) setInterval(() => { if (deseada && !document.hidden) empezarEnApp(); }, 10000);
+
+  function empezarWeb() {
     if (vigia !== null) return;
     if (!navigator.geolocation) return decir('Este navegador no permite ubicación: usa otro para trabajar.');
     decir('Buscando tu ubicación…');
     vigia = navigator.geolocation.watchPosition(
       recibir,
       (e) => (e.code === 1
-        ? detener('Permiso de ubicación denegado. Es obligatorio en tu turno: actívalo en los ajustes del navegador.')
+        ? detener(`Permiso de ubicación denegado. Es obligatorio en tu turno: actívalo en los ajustes del ${Nativo.app ? 'celular' : 'navegador'}.`)
         : decir('Sin señal de GPS, reintentando…')),
       { enableHighAccuracy: true },
     );
@@ -88,7 +154,7 @@ const Ubicacion = (() => {
     navigator.geolocation.getCurrentPosition(recibir, () => {}, { enableHighAccuracy: true });
   });
 
-  return { empezar, detener };
+  return { empezar, detener, enSegundoPlano: () => enFondo };
 })();
 
 const ICONOS = { tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
@@ -170,11 +236,13 @@ $('form-registro').addEventListener('change', (e) => {
   $('form-registro').elements.empresa.required = e.target.value === 'empresa';
 });
 
-// Modo claro u oscuro: sigue al sistema hasta que la persona elija.
-const oscuroDelSistema = matchMedia('(prefers-color-scheme: dark)');
+// Modo oscuro de entrada; la persona puede cambiar a claro y se recuerda.
 const temaGuardado = () => { try { return localStorage.getItem('n-ruta:tema'); } catch { return null; } };
-const aplicarTema = (t) => { document.documentElement.dataset.tema = t; };
-aplicarTema(temaGuardado() || (oscuroDelSistema.matches ? 'oscuro' : 'claro'));
+const aplicarTema = (t) => {
+  document.documentElement.dataset.tema = t;
+  Nativo.barras(t === 'oscuro');
+};
+aplicarTema(temaGuardado() || 'oscuro');
 $('tema').onclick = () => {
   const t = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
   aplicarTema(t);

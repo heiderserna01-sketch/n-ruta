@@ -235,8 +235,13 @@ function boton(texto, accion, dibujo, clase, nombreOculto) {
 // En celular el panel tapa parte del mapa: se deja ese margen al encuadrar.
 function encuadrarEn(m, limites, opciones) {
   const panel = m.getContainer().parentElement.querySelector('.panel');
-  const tapado = matchMedia('(max-width: 800px)').matches ? panel.offsetHeight : 0;
-  m.fitBounds(limites, { ...opciones, paddingTopLeft: [30, 40], paddingBottomRight: [30, tapado + 20] });
+  const movil = matchMedia('(max-width: 800px)').matches;
+  // El panel flota sobre el mapa: abajo en el celular, a la izquierda en el computador.
+  m.fitBounds(limites, {
+    ...opciones,
+    paddingTopLeft: [movil ? 30 : panel.offsetWidth + 50, 40],
+    paddingBottomRight: [30, (movil ? panel.offsetHeight : 0) + 20],
+  });
 }
 
 function marcador(punto, etiqueta, clase) {
@@ -343,7 +348,7 @@ function pintar(encuadrar) {
   marcador(ruta.inicio, 'S', 'inicio');
   ruta.paradas.forEach((p, i) =>
     marcador(p, String(i + 1), p.entregada ? 'entregada' : p.dudosa ? 'dudosa' : ''));
-  lineaRuta = L.polyline(ruta.geometria, { color: '#5b5bf0', weight: 5, opacity: 0.85 }).addTo(capa);
+  lineaRuta = L.polyline(ruta.geometria, { color: '#1ec8f0', weight: 5, opacity: 0.95, className: 'trazo' }).addTo(capa);
   if (encuadrar) encuadrarEn(mapa, lineaRuta.getBounds(), { maxZoom: 16 });
 }
 

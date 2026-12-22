@@ -115,12 +115,51 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   assert.strictEqual((await admin('select * from public.turnos where fin is null')).length, 0);
   await falla(JEFE, turno('ingreso', MOTO2), /desactivado/);
 
+  // Rastreo de la app Android: la llave solo reporta la posición, y solo en turno.
+  async function sinSesion(sql) {
+    await db.exec(`set prueba.uid = ''; set role anon;`);
+    try {
+      return (await db.query(sql)).rows;
+    } finally {
+      await db.exec('reset role;');
+    }
+  }
+  const reportar = (llave, lat = 6.2) => `select public.reportar_posicion('${llave}', ${lat}, -75.5, 3, 1) as ok`;
+  const nuevaLlave = async (u) => (await como(u, 'select public.crear_llave_rastreo() as k'))[0].k;
+  await falla(JEFE, 'select public.crear_llave_rastreo()', /permiso/);
+  await assert.rejects(sinSesion('select public.crear_llave_rastreo()'), /permission denied/);
+  const llave = await nuevaLlave(MOTO);
+  const otraLlave = await nuevaLlave(MOTO); // un segundo celular no anula al primero
+  assert.strictEqual((await sinSesion(reportar(llave)))[0].ok, false); // sin turno
+  await como(JEFE, turno('ingreso', MOTO));
+  assert.strictEqual((await sinSesion(reportar(llave, 6.21)))[0].ok, true);
+  assert.strictEqual((await sinSesion(reportar(otraLlave, 6.22)))[0].ok, true);
+  const [fila] = await admin(`select * from public.posiciones where usuario_id = '${MOTO}'`);
+  assert.deepStrictEqual([fila.lat, fila.empresa_id, fila.total, fila.entregadas], [6.22, 1, 3, 1].map((v, i) => (i === 1 ? fila.empresa_id : v)));
+  assert.strictEqual((await como(JEFE, 'select * from public.posiciones')).length, 1);
+  assert.strictEqual((await sinSesion(reportar(U(9))))[0].ok, false); // llave inventada
+  await assert.rejects(sinSesion(reportar(llave, 120)), /check constraint/);
+  // Sin sesión no se puede hacer nada más.
+  for (const sql of ['select * from public.posiciones', 'select * from public.turnos', 'select * from public.perfiles',
+    'select * from privado.llaves_rastreo', `select public.marcar_turno('salida', '${MOTO}')`,
+    `select privado.marcar_turno('salida', '${MOTO}')`, `select privado.cerrar_vencidos('${MOTO}')`,
+    `select privado.en_turno('${MOTO}')`, 'select privado.mi_rol()', 'select privado.contratos()']) {
+    await assert.rejects(sinSesion(sql), /permission denied/, sql);
+  }
+  await como(JEFE, turno('salida', MOTO));
+  assert.strictEqual((await sinSesion(reportar(llave)))[0].ok, false); // turno cerrado
+  assert.strictEqual((await admin('select * from public.posiciones')).length, 0);
+  await db.exec(leer('reversas', 'rastreo.sql'));
+  await assert.rejects(sinSesion(reportar(llave)), /does not exist/);
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('rastreo.sql'))));
+  await db.exec(leer('reversas', 'rastreo.sql'));
+
   // La reversa deja la base como antes, y la migración se puede volver a aplicar.
   await db.exec(leer('reversas', 'turnos.sql'));
   await como(MOTO, posicion(MOTO));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
 
-  console.log('Base de datos: migraciones, turnos, permisos y reversa, todo bien.');
+  console.log('Base de datos: migraciones, turnos, rastreo, permisos y reversa, todo bien.');
   await db.close();
 })().catch((e) => {
   console.error(e.message);

@@ -23,7 +23,7 @@ const Salida = (() => {
     if (!mapa) return;
     lineaRuta?.remove();
     const opciones = { weight: 6, opacity: 0.95, attribution: 'Tráfico © TomTom' };
-    capaTrafico = L.layerGroup([L.polyline(d.linea, { ...opciones, color: '#5b5bf0' })]).addTo(mapa);
+    capaTrafico = L.layerGroup([L.polyline(d.linea, { ...opciones, color: '#1ec8f0' })]).addTo(mapa);
     for (const t of d.tramos) {
       L.polyline(d.linea.slice(t.desde, t.hasta + 1), { ...opciones, color: COLORES[t.magnitud] || COLORES[0] }).addTo(capaTrafico);
     }
@@ -74,7 +74,7 @@ const Salida = (() => {
       crear('small', 'Antes de salir'),
       crear('b', destino.texto),
       aviso,
-      ...(Turno.abierto() ? [crear('p', 'Con Waze o Google Maps en pantalla, tu ubicación se pausa hasta que vuelvas a N-ruta.', 'ayuda')] : []),
+      ...(Turno.abierto() && !Ubicacion.enSegundoPlano() ? [crear('p', 'Con Waze o Google Maps en pantalla, tu ubicación se pausa hasta que vuelvas a N-ruta.', 'ayuda')] : []),
       waze,
       maps,
       boton('Guía por voz de N-ruta (sin tráfico)', () => { cerrar(); Navegacion.iniciar(destino); }, 'navegar', 'secundario'),

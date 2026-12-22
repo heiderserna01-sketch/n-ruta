@@ -23,7 +23,9 @@ const Navegacion = (() => {
   const distancia = (m) => (m < 1000 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 
   function decir(texto) {
-    if (!voz || !window.speechSynthesis) return;
+    if (!voz) return;
+    if (Nativo.app) return Nativo.hablar(texto);
+    if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
     const frase = new SpeechSynthesisUtterance(texto);
     frase.lang = 'es-CO';
@@ -50,7 +52,7 @@ const Navegacion = (() => {
     if (!mapa) return;
     capa.clearLayers();
     yo = null;
-    if (camino) L.polyline(camino.linea.map((p) => [p.lat, p.lng]), { color: '#5b5bf0', weight: 7, opacity: 0.9 }).addTo(capa);
+    if (camino) L.polyline(camino.linea.map((p) => [p.lat, p.lng]), { color: '#1ec8f0', weight: 7, opacity: 0.95, className: 'trazo' }).addTo(capa);
     L.marker([parada.lat, parada.lng], {
       icon: L.divIcon({ className: 'pin inicio', html: '<svg class="icono"><use href="#i-check"/></svg>', iconSize: [34, 34] }),
     }).addTo(capa);
@@ -176,6 +178,7 @@ const Navegacion = (() => {
   }
 
   async function mantenerPantalla() {
+    Nativo.pantalla(true);
     try {
       pantalla = await navigator.wakeLock?.request('screen');
     } catch {
@@ -214,6 +217,8 @@ const Navegacion = (() => {
     clearTimeout(reintento);
     pantalla?.release();
     pantalla = null;
+    Nativo.pantalla(false);
+    Nativo.callar();
     window.speechSynthesis?.cancel();
     $('navegacion').hidden = true;
   }
@@ -240,7 +245,7 @@ const Navegacion = (() => {
   };
   $('nav-voz').onclick = () => {
     voz = !voz;
-    if (!voz) window.speechSynthesis?.cancel();
+    if (!voz) { Nativo.callar(); window.speechSynthesis?.cancel(); }
     $('nav-voz').textContent = voz ? 'Voz: sí' : 'Voz: no';
     $('nav-voz').setAttribute('aria-pressed', String(voz));
   };

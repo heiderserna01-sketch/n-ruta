@@ -1,0 +1,6 @@
+{
+  "appId": "co.nruta.app",
+  "appName": "N-ruta",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0b1220" }
+}

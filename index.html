@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#07111f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self';
     script-src 'self' https://unpkg.com https://cdn.jsdelivr.net;
@@ -12,6 +12,8 @@
     img-src 'self' data: https://tile.openstreetmap.org https://unpkg.com;
     connect-src 'self' https://sberxcciqramfewgtayg.supabase.co wss://sberxcciqramfewgtayg.supabase.co https://geocode.arcgis.com https://router.project-osrm.org;
     object-src 'none'; base-uri 'self'; form-action 'self'">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/icono-180.png">
   <title>N-ruta · Rutas para mensajeros</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +22,6 @@
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" hidden>
-    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M6 19V7a2 2 0 0 1 3.4-1.4l5.2 12.8A2 2 0 0 0 18 17V5"/></symbol>
     <symbol id="i-tablero" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
     <symbol id="i-ruta" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></symbol>
     <symbol id="i-equipo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.500a6 6 0 0 1 3.500 5.500"/></symbol>
@@ -43,15 +44,14 @@
     <symbol id="i-actualizar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.500-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.500 4L20 15M20 20v-5h-5"/></symbol>
   </svg>
   <header>
-    <div class="marca"><span class="logo"><svg class="icono" aria-hidden="true"><use href="#i-logo"/></svg></span><div><h1>N-<span>ruta</span></h1><p id="quien">Rutas para mensajeros</p></div></div>
+    <div class="marca"><span class="logo"><img src="img/marca.png" alt=""></span><div><h1>N<i>-</i><span>ruta</span></h1><p id="quien">Rutas para mensajeros</p></div></div>
     <nav id="menu" hidden></nav>
     <button type="button" id="tema" class="redondo" aria-label="Cambiar entre modo claro y oscuro"><svg class="icono" aria-hidden="true"><use href="#i-tema"/></svg></button>
   </header>
 
   <section id="acceso" hidden>
     <div class="portada">
-      <span class="logo grande"><svg class="icono" aria-hidden="true"><use href="#i-logo"/></svg></span>
-      <h2>Entrega más,<br>recorre menos.</h2>
+      <h2 class="logo-completo"><img src="img/logo.png" alt="N-ruta: entrega más, recorre menos" width="720" height="427"></h2>
       <p>Pega tus direcciones y N-ruta arma el recorrido. Para mensajeros independientes, empresas y tiendas.</p>
       <ul>
         <li><svg class="icono" aria-hidden="true"><use href="#i-ruta"/></svg> Rutas optimizadas en segundos</li>
@@ -157,13 +157,23 @@
     <section id="mapa" class="mapa" aria-label="Mapa de la ruta"></section>
   </main>
 
-  <main id="vista-tablero" class="centrado ancho" hidden>
-    <h2>Dashboard</h2>
-    <div class="filtros">
-      <div class="segmentos"><button type="button" data-modo="resumen">Resumen</button><button type="button" data-modo="historico">Histórico por mensajero</button></div>
-      <div class="segmentos"><button type="button" data-dias="1">Hoy</button><button type="button" data-dias="7">7 días</button><button type="button" data-dias="30">30 días</button></div>
+  <main id="vista-tablero" class="mando" hidden>
+    <div class="mando-cabeza">
+      <div>
+        <h2>Centro de operaciones <span class="en-vivo">En vivo</span></h2>
+        <p class="ayuda">Mensajeros, entregas y turnos de tu empresa en tiempo real.</p>
+      </div>
+      <div class="filtros">
+        <div class="segmentos"><button type="button" data-modo="resumen">Resumen</button><button type="button" data-modo="historico">Histórico por mensajero</button></div>
+        <div class="segmentos"><button type="button" data-dias="1">Hoy</button><button type="button" data-dias="7">7 días</button><button type="button" data-dias="30">30 días</button></div>
+      </div>
     </div>
     <p id="tablero-estado" class="error" role="alert"></p>
+    <div class="mando-cuerpo" id="mando-cuerpo">
+      <div class="mando-col" id="mando-izq"></div>
+      <section id="mapa-mando" class="mando-mapa" aria-label="Mensajeros en turno en el mapa"></section>
+      <div class="mando-col" id="mando-der"></div>
+    </div>
     <div id="tablero"></div>
   </main>
 
@@ -254,6 +264,7 @@
   <script src="config.js"></script>
   <script src="logic.js"></script>
   <script src="datos.js"></script>
+  <script src="nativo.js"></script>
   <script src="app.js"></script>
   <script src="historial.js"></script>
   <script src="tablero.js"></script>
