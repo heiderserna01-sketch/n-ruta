@@ -13,6 +13,7 @@ const Navegacion = (() => {
   let recorrido = 0;
   let calculando = false;
   let ultimoCalculo = 0;
+  let reintento = null;
   let siguiendo = true;
   let voz = true;
   const dicho = new Set();
@@ -39,7 +40,7 @@ const Navegacion = (() => {
     if (mapa || !window.L) return;
     mapa = L.map('nav-mapa', { zoomControl: false, attributionControl: false }).setView([parada.lat, parada.lng], 16);
     L.control.attribution({ position: 'topright' }).addTo(mapa);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+    L.tileLayer(NR_CONFIG.teselas, { maxZoom: 19, attribution: '© OpenStreetMap · Rutas: OSRM' }).addTo(mapa);
     capa = L.layerGroup().addTo(mapa);
     // Si la persona mueve el mapa, se deja de centrar hasta que toque "Centrar".
     mapa.on('dragstart', () => { siguiendo = false; $('nav-centrar').hidden = false; });
@@ -97,6 +98,9 @@ const Navegacion = (() => {
       avanzar();
     } catch {
       indicar('Sin conexión para calcular la ruta. Reintentando…', null, 0);
+      // Si el mensajero está quieto no llegan posiciones nuevas: se reintenta por tiempo.
+      clearTimeout(reintento);
+      reintento = setTimeout(() => { if (activa() && !camino) calcular(); }, 8000);
     } finally {
       calculando = false;
       // Se cambió de entrega mientras se calculaba la anterior.
@@ -119,7 +123,11 @@ const Navegacion = (() => {
     if (!posicion) return;
     moverme();
     if (NR.haversine(posicion, parada) < 35) return llegar();
-    if (!camino) return calcular();
+    if (!camino) {
+      // Si falló, no insistir con cada posición del GPS.
+      if (Date.now() - ultimoCalculo > 8000) calcular();
+      return;
+    }
 
     const p = NR.progreso(camino.linea, posicion, recorrido);
     // Fuera de la ruta: recalcular, sin insistir más de una vez cada 10 segundos.
@@ -149,6 +157,7 @@ const Navegacion = (() => {
   function mostrarParada() {
     camino = null;
     recorrido = 0;
+    ultimoCalculo = 0;
     dicho.clear();
     $('navegacion').classList.remove('llegaste');
     const orden = ruta.paradas.indexOf(parada) + 1;
@@ -202,6 +211,7 @@ const Navegacion = (() => {
   function salir() {
     if (vigia !== null) navigator.geolocation.clearWatch(vigia);
     vigia = null;
+    clearTimeout(reintento);
     pantalla?.release();
     pantalla = null;
     window.speechSynthesis?.cancel();
@@ -209,8 +219,7 @@ const Navegacion = (() => {
   }
 
   function entregar() {
-    parada.entregada = true;
-    Historial.registrar(parada);
+    marcar(parada, true);
     pintar(false);
     const siguiente = pendientes()[0];
     if (!siguiente) {

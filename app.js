@@ -1,23 +1,23 @@
 'use strict';
 
-const GEOCODER = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates';
-const OSRM = 'https://router.project-osrm.org';
+const GEOCODER = NR_CONFIG.geocodificador;
+const OSRM = NR_CONFIG.enrutador;
 const MAXIMO = 80;
+const MI_UBICACION = 'Mi ubicación';
 let CLAVE = null;
 const $ = (id) => document.getElementById(id);
 const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones'];
 
 // ruta = { inicio, paradas, regresar, metros, segundos, geometria, aproximada, fallidas }
 let ruta = null;
-let gps = null;
 
 const mapa = window.L ? L.map('mapa', { attributionControl: false }).setView([4.6, -74.1], 6) : null;
 let capa = null;
 if (mapa) {
   L.control.attribution({ position: matchMedia('(max-width: 800px)').matches ? 'topright' : 'bottomright' }).addTo(mapa);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  L.tileLayer(NR_CONFIG.teselas, {
     maxZoom: 19,
-    attribution: '© OpenStreetMap',
+    attribution: '© OpenStreetMap · Rutas: OSRM',
   }).addTo(mapa);
   capa = L.layerGroup().addTo(mapa);
 }
@@ -28,7 +28,7 @@ function estado(texto, esError) {
 }
 
 function guardar() {
-  const datos = { ruta, gps, regresar: $('regresar').checked };
+  const datos = { ruta, regresar: $('regresar').checked };
   for (const c of CAMPOS) datos[c] = $(c).value;
   if (!CLAVE) return;
   try {
@@ -82,7 +82,9 @@ async function ubicar(direccion) {
   return util ? { ...directa, dudosa: true } : null;
 }
 
-async function matrizYOrden(puntos, regresar) {
+// fin: punto donde hay que terminar cuando no es el mismo de partida.
+async function matrizYOrden(salida, regresar, fin) {
+  const puntos = fin ? [...salida, fin] : salida;
   const coords = puntos.map((p) => `${p.lng},${p.lat}`).join(';');
   let matriz;
   let aproximada = false;
@@ -93,6 +95,7 @@ async function matrizYOrden(puntos, regresar) {
     matriz = puntos.map((a) => puntos.map((b) => NR.haversine(a, b)));
     aproximada = true;
   }
+  if (fin) matriz = NR.regresoA(matriz);
   return { orden: NR.optimizar(matriz, regresar), aproximada };
 }
 
@@ -138,9 +141,14 @@ async function crearRuta() {
     }
   }
 
-  let inicio = gps;
+  let inicio = null;
   const partida = $('partida').value.trim();
-  if (!inicio && partida) {
+  if (partida === MI_UBICACION) {
+    // Se pide de nuevo cada vez: una ubicación guardada puede ser de ayer.
+    estado('Buscando tu ubicación…');
+    inicio = await ubicacionActual().catch(() => null);
+    if (!inicio) return estado('No pude obtener tu ubicación. Actívala o escribe la dirección de salida.', true);
+  } else if (partida) {
     const punto = await ubicar(partida).catch(() => null);
     if (!punto) return estado('No encontré el punto de partida. Revísalo o usa tu ubicación.', true);
     inicio = { ...punto, texto: partida };
@@ -154,12 +162,14 @@ async function crearRuta() {
 
 async function ordenar() {
   estado('Calculando el mejor orden…');
-  const entregadas = ruta.paradas.filter((p) => p.entregada);
+  const entregadas = ruta.paradas.filter((p) => p.entregada).sort((a, b) => (a.entregadaEn || 0) - (b.entregadaEn || 0));
   let pendientes = ruta.paradas.filter((p) => !p.entregada);
   ruta.aproximada = false;
   if (pendientes.length > 1) {
-    const origen = gps || entregadas[entregadas.length - 1] || ruta.inicio;
-    const { orden, aproximada } = await matrizYOrden([origen, ...pendientes], ruta.regresar && origen === ruta.inicio);
+    // Tras entregar, el mensajero está donde hizo la última entrega.
+    const origen = entregadas[entregadas.length - 1] || ruta.inicio;
+    const fin = ruta.regresar && origen !== ruta.inicio ? ruta.inicio : null;
+    const { orden, aproximada } = await matrizYOrden([origen, ...pendientes], ruta.regresar, fin);
     pendientes = orden.map((i) => pendientes[i - 1]);
     ruta.aproximada = aproximada;
   }
@@ -230,6 +240,12 @@ function marcador(punto, etiqueta, clase) {
   });
 }
 
+function marcar(parada, entregada) {
+  parada.entregada = entregada;
+  parada.entregadaEn = entregada ? Date.now() : null;
+  Historial.registrar(parada);
+}
+
 function mover(i, salto) {
   const j = i + salto;
   if (j < 0 || j >= ruta.paradas.length) return;
@@ -289,7 +305,7 @@ function pintar(encuadrar) {
       datos.append(crear('div', p.hallado, 'hallado'));
       if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
       const acciones = crear('div', '', 'acciones');
-      const alternar = () => { p.entregada = !p.entregada; Historial.registrar(p); pintar(false); };
+      const alternar = () => { marcar(p, !p.entregada); pintar(false); };
       const waze = enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`);
       const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
@@ -329,26 +345,32 @@ $('calcular').onclick = () => ocupado(crearRuta);
 $('reoptimizar').onclick = () => ocupado(ordenar);
 $('vehiculo').onchange = () => pintar(false);
 for (const c of CAMPOS) $(c).addEventListener('change', guardar);
-$('partida').addEventListener('input', () => { gps = null; });
+function ubicacionActual() {
+  return new Promise((listo, error) => {
+    if (!navigator.geolocation) return error(new Error('Sin geolocalización'));
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => listo({ lat: coords.latitude, lng: coords.longitude, texto: MI_UBICACION }),
+      error,
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  });
+}
 
-$('gps').onclick = () => {
-  if (!navigator.geolocation) return estado('Este navegador no permite ubicación.', true);
+$('gps').onclick = async () => {
   estado('Buscando tu ubicación…');
-  navigator.geolocation.getCurrentPosition(
-    ({ coords }) => {
-      gps = { lat: coords.latitude, lng: coords.longitude, texto: 'Mi ubicación' };
-      $('partida').value = 'Mi ubicación';
-      guardar();
-      estado('Ubicación lista.');
-    },
-    () => estado('No pude obtener tu ubicación. Escribe la dirección de salida.', true),
-    { enableHighAccuracy: true, timeout: 15000 },
-  );
+  try {
+    await ubicacionActual();
+    $('partida').value = MI_UBICACION;
+    guardar();
+    estado('Se usará tu ubicación al crear la ruta.');
+  } catch {
+    estado('No pude obtener tu ubicación. Escribe la dirección de salida.', true);
+  }
 };
 
 $('limpiar').onclick = () => {
   if (!confirm('¿Borrar las direcciones y la ruta actual?')) return;
-  ruta = gps = null;
+  ruta = null;
   $('direcciones').value = $('partida').value = '';
   $('editor').open = true;
   pintar(false);
@@ -364,7 +386,6 @@ function cargarRuta(usuario) {
     if (!$('ciudad').value) $('ciudad').value = usuario.ciudad;
     $('regresar').checked = Boolean(datos.regresar);
     ruta = datos.ruta || null;
-    gps = datos.gps || null;
     $('editor').open = !ruta;
     if (ruta) pintar(true);
   } catch {

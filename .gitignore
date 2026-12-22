@@ -3,3 +3,5 @@ datos/
 *.db
 node_modules/
 .env
+# Registro de riesgos de seguridad: se queda en el computador (el repositorio es público)
+docs/privado/

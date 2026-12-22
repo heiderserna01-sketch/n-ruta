@@ -13,18 +13,34 @@ const Historial = (() => {
     try { localStorage.setItem(llave(), JSON.stringify(cola)); } catch { /* sin almacenamiento */ }
   };
 
+  // Sin permiso o dato rechazado por la base: reintentar no lo arregla.
+  const definitivo = (e) => /^(42501|22|23)/.test(e.code || '');
+
+  // Lo rechazado se aparta (no se borra) para que no bloquee las entregas siguientes.
+  function apartar(envio, motivo) {
+    const llaveRechazadas = `n-ruta:rechazadas:${usuario.id}`;
+    try {
+      const previas = JSON.parse(localStorage.getItem(llaveRechazadas)) || [];
+      localStorage.setItem(llaveRechazadas, JSON.stringify([...previas, { ...envio, motivo }]));
+    } catch { /* sin almacenamiento */ }
+    estado('Una entrega no se pudo registrar en el histórico. Avisa a tu empresa.', true);
+  }
+
   async function enviar() {
     if (!usuario || enviando) return;
     enviando = true;
     try {
       for (let cola = leer(); cola.length; cola = leer()) {
         const { tipo, datos } = cola[0];
-        if (tipo === 'alta') await pedir('POST', '/api/entregas', datos);
-        else await pedir('DELETE', `/api/entregas/${datos.clave}`);
+        try {
+          if (tipo === 'alta') await pedir('POST', '/api/entregas', datos);
+          else await pedir('DELETE', `/api/entregas/${datos.clave}`);
+        } catch (e) {
+          if (!definitivo(e)) break; // sin señal: se reintenta más tarde
+          apartar(cola[0], e.message);
+        }
         escribir(leer().slice(1));
       }
-    } catch {
-      /* se reintenta más tarde */
     } finally {
       enviando = false;
     }

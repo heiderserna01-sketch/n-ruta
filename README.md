@@ -15,9 +15,11 @@ Con la ruta creada, **Iniciar ruta** guía entrega por entrega con indicaciones 
 ## Cómo está hecha
 
 - Página estática (HTML, CSS y JavaScript), publicada con GitHub Pages desde la rama `gh-pages`.
-- Supabase para cuentas, datos y tiempo real. El esquema y las reglas de acceso están en `supabase/esquema.sql`; el registro y la gestión de mensajeros, en `supabase/functions/cuentas`.
+- Supabase para cuentas, datos y tiempo real. El esquema y las reglas de acceso están en `supabase/migrations`; el registro y la gestión de mensajeros, en `supabase/functions/cuentas`.
 
 Para publicar cambios: `git push origin main main:gh-pages`
+
+Documentación: [arquitectura](docs/ARQUITECTURA.md), [despliegue y configuración](docs/DESPLIEGUE.md), [plan y avance](docs/PLAN.md).
 
 ## Probar en tu computador
 
@@ -30,8 +32,8 @@ Abre http://localhost:5173 (en Windows también sirve `iniciar.bat`). Usa la mis
 ## Pruebas
 
 ```
-node prueba.js            # rutas y direcciones
-node prueba-supabase.js   # permisos; crea cuentas @prueba-nruta.co que hay que borrar después
+node prueba.js            # rutas, direcciones y cola del histórico
+node prueba-supabase.js   # permisos; necesita un proyecto de pruebas (ver docs/DESPLIEGUE.md)
 ```
 
 ## Antes de usarlo con clientes

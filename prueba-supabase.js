@@ -1,9 +1,14 @@
-// Prueba los permisos contra el proyecto real: node prueba-supabase.js
-// Crea cuentas con correos @prueba-nruta.co; bórralas después desde Supabase.
+// Prueba los permisos de la base. Crea cuentas @prueba-nruta.co que no borra:
+// úsala contra un proyecto de pruebas, nunca contra el de producción.
+// NR_SUPABASE_URL=https://xxxx.supabase.co NR_SUPABASE_KEY=sb_publishable_... node prueba-supabase.js
 const assert = require('assert');
 
-const URL_BASE = 'https://sberxcciqramfewgtayg.supabase.co';
-const CLAVE_PUBLICA = 'sb_publishable_nHt5UiiZb_6HPbEbra09yw_i_1zsiRx';
+const URL_BASE = process.env.NR_SUPABASE_URL;
+const CLAVE_PUBLICA = process.env.NR_SUPABASE_KEY;
+if (!URL_BASE || !CLAVE_PUBLICA) {
+  console.error('Falta NR_SUPABASE_URL o NR_SUPABASE_KEY (usa un proyecto de pruebas).');
+  process.exit(1);
+}
 const marca = Date.now();
 const correo = (n) => `${n}-${marca}@prueba-nruta.co`;
 

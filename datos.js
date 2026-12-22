@@ -1,11 +1,14 @@
 'use strict';
 // Conexión con Supabase. La clave "publishable" es pública por diseño: el acceso lo controlan las reglas RLS.
 
-const sb = supabase.createClient('https://sberxcciqramfewgtayg.supabase.co', 'sb_publishable_nHt5UiiZb_6HPbEbra09yw_i_1zsiRx');
+const sb = supabase.createClient(NR_CONFIG.supabaseUrl, NR_CONFIG.supabaseKey);
+
+// Conserva el código del error: permite distinguir un rechazo definitivo de un corte de señal.
+const fallo = (error) => Object.assign(new Error(error.message), { code: error.code });
 
 async function resultado(consulta) {
   const { data, error } = await consulta;
-  if (error) throw new Error(error.message);
+  if (error) throw fallo(error);
   return data;
 }
 
@@ -99,7 +102,7 @@ async function pedir(metodo, url, datos = {}) {
       const yo = await miPerfil();
       const { error } = await sb.from('entregas').insert({ ...datos, empresa_id: yo.empresa_id });
       // 23505: ya estaba registrada (se reintentó un envío).
-      if (error && error.code !== '23505') throw new Error(error.message);
+      if (error && error.code !== '23505') throw fallo(error);
       return;
     }
     case 'DELETE entregas :id':

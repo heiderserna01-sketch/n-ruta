@@ -1,5 +1,7 @@
 // Pruebas de la lógica: node prueba.js
 const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
 const NR = require('./logic.js');
 
 assert.strictEqual(NR.cruce('Calle 10 # 43E-31'), 'Calle 10 con Carrera 43E');
@@ -41,8 +43,52 @@ for (let k = 0; k < 200; k++) {
   peor = Math.max(peor, NR.costoRuta(m, orden, regresar) / optimo);
 }
 
+// Terminar en un punto distinto al de partida: se está en 5, hay paradas en 9 y 1, y la bodega está en 10.
+const enLinea = [5, 9, 1, 10];
+const conFin = NR.regresoA(enLinea.map((a) => enLinea.map((b) => Math.abs(a - b))));
+assert.deepStrictEqual(NR.optimizar(conFin, true), [2, 1]);
+
 const paradas = Array.from({ length: 9 }, (_, i) => ({ lat: i, lng: i }));
 const tramos = NR.enlacesMaps(paradas, 4, 'driving');
 assert.deepStrictEqual(tramos.map((t) => [t.desde, t.hasta]), [[1, 4], [5, 8], [9, 9]]);
 
-console.log(`Todo bien. Peor ruta frente a la óptima: +${((peor - 1) * 100).toFixed(1)}%`);
+// La cola del histórico: un registro rechazado no traba los demás y sin señal no se pierde nada.
+(async () => {
+  const guardado = new Map();
+  const enviados = [];
+  let sinSenal = false;
+  const contexto = vm.createContext({
+    localStorage: { getItem: (k) => guardado.get(k) ?? null, setItem: (k, v) => guardado.set(k, v) },
+    crypto: require('crypto').webcrypto,
+    pedir: async (metodo, url, datos) => {
+      if (sinSenal) throw new Error('Failed to fetch');
+      if (datos.direccion === 'rechazada') throw Object.assign(new Error('RLS'), { code: '42501' });
+      enviados.push(datos.direccion);
+    },
+    estado: () => {},
+    addEventListener: () => {},
+    setInterval: () => {},
+  });
+  vm.runInContext(`${fs.readFileSync(`${__dirname}/historial.js`, 'utf8')}; this.Historial = Historial;`, contexto);
+  const marcar = async (texto) => {
+    contexto.Historial.registrar({ texto, lat: 6, lng: -75, entregada: true });
+    await new Promise(setImmediate);
+  };
+  const cola = () => JSON.parse(guardado.get('n-ruta:cola:u1') || '[]').map((e) => e.datos.direccion);
+
+  contexto.Historial.iniciar({ id: 'u1', rol: 'mensajero' });
+  await marcar('rechazada');
+  await marcar('buena');
+  assert.deepStrictEqual(enviados, ['buena']);
+  assert.deepStrictEqual(cola(), []);
+  assert.strictEqual(JSON.parse(guardado.get('n-ruta:rechazadas:u1')).length, 1);
+
+  sinSenal = true;
+  await marcar('pendiente');
+  assert.deepStrictEqual(cola(), ['pendiente']);
+
+  console.log(`Todo bien. Peor ruta frente a la óptima: +${((peor - 1) * 100).toFixed(1)}%`);
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

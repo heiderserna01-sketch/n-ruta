@@ -94,7 +94,7 @@ const Equipo = (() => {
     if (window.L && !mapa) {
       mapa = L.map('mapa-equipo', { attributionControl: false }).setView([4.6, -74.1], 6);
       L.control.attribution({ position: matchMedia('(max-width: 800px)').matches ? 'topright' : 'bottomright' }).addTo(mapa);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+      L.tileLayer(NR_CONFIG.teselas, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
       capa = L.layerGroup().addTo(mapa);
     }
     mapa?.invalidateSize();

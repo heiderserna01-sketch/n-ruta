@@ -154,6 +154,12 @@
     return mejor;
   }
 
+  // El último punto de la matriz es donde hay que terminar: pasa a ser el costo de "regresar".
+  function regresoA(m) {
+    const n = m.length - 1;
+    return m.slice(0, n).map((fila) => [fila[n], ...fila.slice(1, n)]);
+  }
+
   // Enlaces de Google Maps partidos en tramos, porque Maps limita las paradas por enlace.
   function enlacesMaps(paradas, porTramo, modo) {
     const p = (x) => `${x.lat.toFixed(6)},${x.lng.toFixed(6)}`;
@@ -214,7 +220,7 @@
     return elegido || { desvio: linea.length ? haversine(linea[0], punto) : 0, recorrido: 0 };
   }
 
-  const api = { instruccion, progreso, coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { regresoA, instruccion,progreso, coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);
