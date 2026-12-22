@@ -36,7 +36,7 @@ node prueba-base.js
 
 ## Publicar
 
-**La rama `turnos` se publica solo después de aplicar `supabase/migrations/20261222171000_turnos.sql`.** Sin ella se rompen la lista de mensajeros y la pantalla del mensajero. Para deshacerla: `supabase/reversas/turnos.sql`.
+Si una versión necesita una migración nueva, aplícala antes de publicar. La de turnos (`20261222171129_turnos.sql`) se aplicó sin copia completa previa porque solo agrega; se deshace con `supabase/reversas/turnos.sql`, que borra los registros de turnos.
 
 ```
 node prueba.js
