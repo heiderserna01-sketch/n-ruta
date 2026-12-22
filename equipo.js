@@ -42,6 +42,7 @@ const Equipo = (() => {
     zona.value = m.zona;
     zona.onchange = () => cambiar(m.id, { zona: zona.value });
     acciones.append(zona);
+    acciones.append(boton('Historial', () => Tablero.abrirHistorial(m.id), 'tablero'));
     if (m.actualizado && mapa) acciones.append(boton('Ver', () => mapa.setView([m.lat, m.lng], 16), 'gps'));
     acciones.append(
       boton('Nueva clave', () => {

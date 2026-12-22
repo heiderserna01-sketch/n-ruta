@@ -87,15 +87,16 @@ const Ubicacion = (() => {
   return { detener };
 })();
 
-const ICONOS = { ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
+const ICONOS = { tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
 const VISTAS = {
+  tablero: { nombre: 'Dashboard', mostrar: () => Tablero.mostrar() },
   ruta: { nombre: 'Mi ruta', mostrar: () => mapa?.invalidateSize() },
   equipo: { nombre: 'Mensajeros', mostrar: () => Equipo.mostrar() },
   contratos: { nombre: 'Contratos', mostrar: () => Contratos.mostrar() },
   cuenta: { nombre: 'Cuenta', mostrar: () => {} },
 };
 const MENU = {
-  admin: ['equipo', 'contratos', 'cuenta'],
+  admin: ['tablero', 'equipo', 'contratos', 'cuenta'],
   independiente: ['ruta', 'contratos', 'cuenta'],
   mensajero: ['ruta', 'cuenta'],
 };
@@ -129,7 +130,8 @@ function entrar(usuario) {
   );
   $('compartir').hidden = usuario.rol !== 'mensajero';
   if (usuario.rol !== 'admin') cargarRuta(usuario);
-  if (usuario.rol === 'admin') Equipo.iniciar();
+  if (usuario.rol === 'admin') { Equipo.iniciar(); Tablero.iniciar(); }
+  Historial.iniciar(usuario);
   if (usuario.rol !== 'mensajero') Contratos.iniciar(usuario);
   irA(MENU[usuario.rol][0]);
 }

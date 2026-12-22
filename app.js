@@ -266,11 +266,12 @@ function pintar(encuadrar) {
   const porTramo = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 4 : 10;
   const destinos = ruta.regresar && pendientes.length ? [...pendientes, ruta.inicio] : pendientes;
   $('navegar').replaceChildren(
+    ...(pendientes.length ? [boton('Iniciar ruta', () => Navegacion.iniciar(), 'navegar', 'iniciar')] : []),
     ...NR.enlacesMaps(destinos, porTramo, $('vehiculo').value).map((t) => {
       const fin = Math.min(t.hasta, pendientes.length);
       const tramo = t.desde > pendientes.length ? 'regreso'
         : `paradas ${t.desde} a ${fin}${t.hasta > pendientes.length ? ' y regreso' : ''}`;
-      const a = enlace('', t.url, 'boton');
+      const a = enlace('', t.url, 'boton secundario');
       a.append(icono('navegar'), `Google Maps: ${tramo}`);
       return a;
     })
@@ -288,11 +289,12 @@ function pintar(encuadrar) {
       datos.append(crear('div', p.hallado, 'hallado'));
       if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
       const acciones = crear('div', '', 'acciones');
-      const alternar = () => { p.entregada = !p.entregada; pintar(false); };
+      const alternar = () => { p.entregada = !p.entregada; Historial.registrar(p); pintar(false); };
       const waze = enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`);
       const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
         p.entregada ? boton('Deshacer', alternar, 'deshacer') : boton('Entregada', alternar, 'check', 'entregar'),
+        ...(p.entregada ? [] : [boton('Guiar', () => Navegacion.iniciar(p), 'navegar')]),
         waze,
         maps,
         boton('', () => mover(i, -1), 'subir', 'orden', 'Subir'),

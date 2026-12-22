@@ -73,6 +73,22 @@ const contratos = (u) => ok(llamar(u.token, 'POST', '/rest/v1/rpc/contratos', {}
   const final = (await contratos(libre)).find((o) => o.id === oferta.id);
   assert.deepStrictEqual([final.mi_estado, final.estado, final.telefono], ['aceptada', 'completa', '300']);
 
+  // Histórico: lo escribe el mensajero; lo ve solo su empresa.
+  const entrega = {
+    clave: crypto.randomUUID(), empresa_id: miEmpresa.empresa_id, direccion: 'Calle 1 # 2-3', lat: 6.25, lng: -75.57,
+  };
+  await ok(llamar(moto.token, 'POST', '/rest/v1/entregas', entrega));
+  await falla(llamar(libre.token, 'POST', '/rest/v1/entregas', entrega));
+  await falla(llamar(jefe.token, 'POST', '/rest/v1/entregas', { ...entrega, clave: crypto.randomUUID() }));
+  await falla(llamar(moto.token, 'POST', '/rest/v1/entregas',
+    { ...entrega, clave: crypto.randomUUID(), entregada_en: '2020-01-01T00:00:00Z' }));
+  await falla(llamar(moto.token, 'POST', '/rest/v1/entregas', { ...entrega, clave: crypto.randomUUID(), usuario_id: libre.id }));
+  assert.strictEqual((await ok(leer(jefe, 'entregas?select=*'))).length, 1);
+  assert.strictEqual((await ok(leer(otro, 'entregas?select=*'))).length, 0);
+  assert.strictEqual((await ok(leer(libre, 'entregas?select=*'))).length, 0);
+  await llamar(jefe.token, 'DELETE', `/rest/v1/entregas?clave=eq.${entrega.clave}`);
+  assert.strictEqual((await ok(leer(jefe, 'entregas?select=*'))).length, 1);
+
   await ok(funcion(jefe.token, { accion: 'editar-mensajero', id: moto.id, activo: false }));
   await falla(llamar(moto.token, 'POST', '/rest/v1/posiciones', posicion, { Prefer: 'resolution=merge-duplicates' }));
   await assert.rejects(entrar('moto'), /user_banned/);

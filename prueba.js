@@ -15,6 +15,16 @@ assert.strictEqual(NR.coincide('Calle 5 # 36-08', 'Calle 5 36 8, Cali'), true);
 assert.strictEqual(NR.coincide('Cra 43 A # 1-50', 'Carrera 43A 1 50, Medellín'), true);
 assert.strictEqual(NR.coincide('Centro Comercial Santafé', 'Santafé, Medellín'), true);
 
+const paso = (type, modifier, name, exit) => ({ maneuver: { type, modifier, exit }, name });
+assert.deepStrictEqual(NR.instruccion(paso('turn', 'left', 'Calle 10')), { texto: 'Gira a la izquierda por Calle 10', angulo: -90 });
+assert.strictEqual(NR.instruccion(paso('roundabout', 'right', '', 2)).texto, 'En la glorieta toma la salida 2');
+assert.strictEqual(NR.instruccion(paso('arrive')).texto, 'Llegas a la entrega');
+// Línea en L: hacia el este y luego al norte.
+const ele = [{ lat: 6, lng: -75 }, { lat: 6, lng: -74.999 }, { lat: 6.001, lng: -74.999 }];
+const medio = NR.progreso(ele, { lat: 6, lng: -74.9995 });
+assert.ok(Math.abs(medio.recorrido - 55) < 2 && medio.desvio < 1);
+assert.ok(NR.progreso(ele, { lat: 6.0008, lng: -75 }).desvio > 60);
+
 // Compara el optimizador con la mejor ruta posible (fuerza bruta).
 const permutar = (a) => (a.length < 2 ? [a] : a.flatMap((x, i) =>
   permutar([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));

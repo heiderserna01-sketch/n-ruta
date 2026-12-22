@@ -85,6 +85,25 @@ async function pedir(metodo, url, datos = {}) {
       const yo = await miPerfil();
       return resultado(sb.from('posiciones').delete().eq('usuario_id', yo.id));
     }
+    case 'GET entregas': {
+      // Supabase entrega máximo 1000 filas por consulta: se piden por páginas.
+      const todas = [];
+      for (let desde = 0; ; desde += 1000) {
+        const pagina = await resultado(sb.from('entregas').select('*').gte('entregada_en', datos.desde)
+          .order('entregada_en', { ascending: false }).order('id').range(desde, desde + 999));
+        todas.push(...pagina);
+        if (pagina.length < 1000) return todas;
+      }
+    }
+    case 'POST entregas': {
+      const yo = await miPerfil();
+      const { error } = await sb.from('entregas').insert({ ...datos, empresa_id: yo.empresa_id });
+      // 23505: ya estaba registrada (se reintentó un envío).
+      if (error && error.code !== '23505') throw new Error(error.message);
+      return;
+    }
+    case 'DELETE entregas :id':
+      return resultado(sb.from('entregas').delete().eq('clave', id));
     case 'GET ofertas':
       return resultado(sb.rpc('contratos'));
     case 'POST ofertas': {

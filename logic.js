@@ -168,7 +168,53 @@
     return enlaces;
   }
 
-  const api = { coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  // ---------- Guiado paso a paso ----------
+  const GIROS = {
+    left: ['Gira a la izquierda', -90], right: ['Gira a la derecha', 90],
+    'slight left': ['Gira levemente a la izquierda', -45], 'slight right': ['Gira levemente a la derecha', 45],
+    'sharp left': ['Gira cerrado a la izquierda', -135], 'sharp right': ['Gira cerrado a la derecha', 135],
+    straight: ['Sigue derecho', 0], uturn: ['Haz un retorno', 180],
+  };
+
+  // Convierte una maniobra de OSRM en texto y en el ángulo de la flecha.
+  function instruccion({ maneuver: m, name }) {
+    const calle = name ? ` por ${name}` : '';
+    const [giro, angulo] = GIROS[m.modifier] || GIROS.straight;
+    if (m.type === 'depart') return { texto: `Arranca${calle}`, angulo: 0 };
+    if (m.type === 'arrive') return { texto: 'Llegas a la entrega', angulo: 0 };
+    if (['roundabout', 'rotary'].includes(m.type)) {
+      return { texto: `En la glorieta toma la salida ${m.exit || 1}${calle}`, angulo };
+    }
+    if (['continue', 'new name'].includes(m.type) && (!m.modifier || m.modifier === 'straight')) {
+      return { texto: `Sigue derecho${calle}`, angulo: 0 };
+    }
+    return { texto: `${giro}${calle}`, angulo };
+  }
+
+  // Cuántos metros se han recorrido sobre la línea y a cuántos metros se está de ella.
+  // "desde" evita saltar hacia atrás cuando la ruta pasa dos veces por la misma calle.
+  function progreso(linea, punto, desde = 0) {
+    const k = Math.cos((punto.lat * Math.PI) / 180) * 111320;
+    const xy = (p) => [(p.lng - punto.lng) * k, (p.lat - punto.lat) * 110540];
+    let acumulado = 0;
+    let mejor = null;
+    let adelante = null;
+    for (let i = 1; i < linea.length; i++) {
+      const [ax, ay] = xy(linea[i - 1]);
+      const [bx, by] = xy(linea[i]);
+      const largo = haversine(linea[i - 1], linea[i]);
+      const d2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = d2 ? Math.max(0, Math.min(1, -(ax * (bx - ax) + ay * (by - ay)) / d2)) : 0;
+      const actual = { desvio: Math.hypot(ax + t * (bx - ax), ay + t * (by - ay)), recorrido: acumulado + t * largo };
+      if (!mejor || actual.desvio < mejor.desvio) mejor = actual;
+      if (actual.recorrido >= desde - 50 && (!adelante || actual.desvio < adelante.desvio)) adelante = actual;
+      acumulado += largo;
+    }
+    const elegido = adelante && adelante.desvio < 40 ? adelante : mejor;
+    return elegido || { desvio: linea.length ? haversine(linea[0], punto) : 0, recorrido: 0 };
+  }
+
+  const api = { instruccion, progreso, coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

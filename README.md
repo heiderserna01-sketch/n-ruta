@@ -7,8 +7,10 @@ App web para mensajeros: pegas varias direcciones y arma la ruta.
 ## Cuentas
 
 - **Independiente:** crea rutas y se postula a contratos.
-- **Empresa o tienda (administrador):** crea mensajeros, les asigna zona (Norte, Sur, Oriente, Occidente), los ve en el mapa en tiempo real y publica solicitudes de mensajeros.
+- **Empresa o tienda (administrador):** crea mensajeros, les asigna zona (Norte, Sur, Oriente, Occidente), los ve en el mapa en tiempo real, tiene un dashboard con el histórico de entregas por mensajero y publica solicitudes de mensajeros.
 - **Mensajero de empresa:** lo crea el administrador; hace rutas y comparte su ubicación.
+
+Con la ruta creada, **Iniciar ruta** guía entrega por entrega con indicaciones y voz. No tiene información de tráfico y calcula recorridos de carro; la pantalla debe quedar encendida y con la app abierta.
 
 ## Cómo está hecha
 
@@ -34,7 +36,7 @@ node prueba-supabase.js   # permisos; crea cuentas @prueba-nruta.co que hay que 
 
 ## Antes de usarlo con clientes
 
-- La ubicación se comparte solo mientras el mensajero la activa y tiene la app abierta. Se guarda únicamente la última posición.
+- La ubicación se comparte solo mientras el mensajero la activa y tiene la app abierta. De la ubicación se guarda únicamente la última posición. De cada entrega marcada se guardan la dirección, la nota, el punto y la hora.
 - Se tratan datos personales y ubicación: hace falta una política de tratamiento de datos (Ley 1581 de 2012) y autorización de los mensajeros.
 - El registro es abierto: no se verifica el correo ni que la empresa sea real. No hay recuperación de contraseña.
 - Los mapas, el buscador y las rutas usan servicios gratuitos (OpenStreetMap, ArcGIS, OSRM). Revisa sus condiciones antes de un uso comercial.

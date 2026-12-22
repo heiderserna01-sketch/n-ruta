@@ -13,6 +13,7 @@
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" hidden>
     <symbol id="i-logo" viewBox="0 0 24 24"><path d="M6 19V7a2 2 0 0 1 3.4-1.4l5.2 12.8A2 2 0 0 0 18 17V5"/></symbol>
+    <symbol id="i-tablero" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
     <symbol id="i-ruta" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></symbol>
     <symbol id="i-equipo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.500a6 6 0 0 1 3.500 5.500"/></symbol>
     <symbol id="i-contrato" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5.500A1.500 1.500 0 0 1 9.500 4h5A1.500 1.500 0 0 1 16 5.500V7M3 12.500h18"/></symbol>
@@ -63,7 +64,7 @@
       <fieldset class="opciones">
         <legend>Soy</legend>
         <label><input type="radio" name="tipo" value="independiente" checked><svg class="icono" aria-hidden="true"><use href="#i-moto"/></svg><b>Independiente</b><span>Hago mis rutas y busco contratos</span></label>
-        <label><input type="radio" name="tipo" value="empresa"><svg class="icono" aria-hidden="true"><use href="#i-equipo"/></svg><b>Empresa o tienda</b><span>Administro y solicito mensajeros</span></label>
+        <label><input type="radio" name="tipo" value="empresa"><svg class="icono" aria-hidden="true"><use href="#i-equipo"/></svg><b>Empresa</b><span>Gestiono mi equipo y pido mensajeros</span></label>
       </fieldset>
       <div data-solo="empresa" hidden>
         <label>Nombre de la empresa <input name="empresa"></label>
@@ -92,6 +93,7 @@
       <div class="tarjeta" id="compartir" hidden>
         <label class="check"><input type="checkbox" id="compartir-activo"> Compartir mi ubicación con mi empresa</label>
         <p class="ayuda" id="compartir-estado">Apagado: tu empresa no puede ver dónde estás.</p>
+        <p class="ayuda">Las entregas que marques quedan en el histórico de tu empresa.</p>
       </div>
       <details class="tarjeta" id="editor" open>
         <summary>Direcciones de hoy</summary>
@@ -136,6 +138,16 @@
     </section>
 
     <section id="mapa" class="mapa" aria-label="Mapa de la ruta"></section>
+  </main>
+
+  <main id="vista-tablero" class="centrado ancho" hidden>
+    <h2>Dashboard</h2>
+    <div class="filtros">
+      <div class="segmentos"><button type="button" data-modo="resumen">Resumen</button><button type="button" data-modo="historico">Histórico por mensajero</button></div>
+      <div class="segmentos"><button type="button" data-dias="1">Hoy</button><button type="button" data-dias="7">7 días</button><button type="button" data-dias="30">30 días</button></div>
+    </div>
+    <p id="tablero-estado" class="error" role="alert"></p>
+    <div id="tablero"></div>
   </main>
 
   <main id="vista-equipo" class="dos-columnas" hidden>
@@ -198,10 +210,36 @@
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <div id="navegacion" hidden>
+    <div id="nav-mapa"></div>
+    <div class="nav-guia">
+      <svg id="nav-flecha" class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+      <div aria-live="polite"><b id="nav-distancia"></b><span id="nav-texto"></span></div>
+    </div>
+    <div class="nav-pie">
+      <button type="button" id="nav-centrar" class="secundario" hidden><svg class="icono" aria-hidden="true"><use href="#i-gps"/></svg>Centrar</button>
+      <div class="nav-tarjeta">
+        <small id="nav-numero"></small>
+        <b id="nav-direccion"></b>
+        <div id="nav-nota" class="nota"></div>
+        <div id="nav-resto"></div>
+        <button type="button" id="nav-entregar"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Entregada</button>
+        <div class="fila">
+          <button type="button" id="nav-saltar" class="secundario">Saltar</button>
+          <button type="button" id="nav-voz" class="secundario" aria-pressed="true">Voz: sí</button>
+          <button type="button" id="nav-salir" class="secundario">Salir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
   <script src="logic.js"></script>
   <script src="datos.js"></script>
   <script src="app.js"></script>
+  <script src="historial.js"></script>
+  <script src="tablero.js"></script>
+  <script src="navegar.js"></script>
   <script src="equipo.js"></script>
   <script src="contratos.js"></script>
   <script src="cuenta.js"></script>

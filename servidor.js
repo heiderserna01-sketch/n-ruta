@@ -4,7 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PUBLICOS = ['index.html', 'styles.css', 'logic.js', 'datos.js', 'app.js', 'cuenta.js', 'equipo.js', 'contratos.js'];
+const PUBLICOS = ['index.html', 'styles.css', 'logic.js', 'datos.js', 'historial.js', 'tablero.js', 'navegar.js', 'app.js', 'cuenta.js', 'equipo.js', 'contratos.js'];
 const TIPOS = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 const puerto = Number(process.env.PORT) || 5173;
 
