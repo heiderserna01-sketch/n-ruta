@@ -31,9 +31,27 @@ function texto(valor: unknown, nombre: string, max = 100) {
   exigir(t.length <= max, `${nombre}: máximo ${max} caracteres.`);
   return t;
 }
+// Números seguidos (12345, 98765): misma regla que errorClave en logic.js.
+function consecutivos(c: string) {
+  let corrida = 1;
+  let sentido = 0;
+  for (let i = 1; i < c.length; i++) {
+    const paso = /\d/.test(c[i]) && /\d/.test(c[i - 1]) ? c.charCodeAt(i) - c.charCodeAt(i - 1) : 0;
+    corrida = Math.abs(paso) === 1 && (paso === sentido || corrida === 1) ? corrida + 1 : 1;
+    sentido = Math.abs(paso) === 1 ? paso : 0;
+    if (corrida >= 5) return true;
+  }
+  return false;
+}
 function clave(valor: unknown) {
   exigir(typeof valor === 'string' && valor.length >= 8 && valor.length <= 72, 'La contraseña debe tener mínimo 8 caracteres.');
+  exigir(!consecutivos(valor), 'La contraseña no puede tener números consecutivos como 12345 o 98765.');
   return valor;
+}
+
+async function correoLibre(correo: string) {
+  const { data } = await admin.from('perfiles').select('id').eq('correo', correo).maybeSingle();
+  exigir(!data, 'Ese correo ya está registrado.', 409);
 }
 
 // Verifica que el dominio del correo exista y pueda recibir mensajes. Si no se puede consultar, no bloquea el registro.
@@ -103,7 +121,11 @@ async function recuperar(d: Record<string, unknown>) {
 
 async function crearUsuario(d: Record<string, unknown>, rol: string, empresaId: number | null, ciudad: string) {
   const correo = texto(d.correo, 'correo').toLowerCase();
+  exigir(/^[^\s@]+@[^\s@]+$/.test(correo), 'Escribe un correo válido.');
+  await correoLibre(correo);
   exigir(await dominioRecibeCorreo(correo), 'Ese correo no existe o no puede recibir mensajes. Revísalo.');
+  clave(d.clave);
+  exigir(rol !== 'independiente' || VEHICULOS.includes(d.vehiculo as string), 'Falta: vehículo.');
   const perfil = {
     nombre: texto(d.nombre, 'nombre'),
     correo,
@@ -131,9 +153,14 @@ async function registrar(d: Record<string, unknown>) {
   exigir(['independiente', 'empresa'].includes(d.tipo as string), 'Elige el tipo de cuenta.');
   const ciudad = texto(d.ciudad, 'ciudad');
   if (d.tipo === 'independiente') return await crearUsuario(d, 'independiente', null, ciudad);
+  // Todo se valida antes de crear la empresa, para no dejar una empresa sin dueño.
+  const correo = texto(d.correo, 'correo').toLowerCase();
+  await correoLibre(correo);
+  exigir(['mensajeria', 'tienda'].includes(d.tipoEmpresa as string), 'Falta: tipo de negocio.');
+  clave(d.clave);
 
   const { data, error } = await admin.from('empresas')
-    .insert({ nombre: texto(d.empresa, 'nombre de la empresa'), tipo: d.tipoEmpresa === 'tienda' ? 'tienda' : 'mensajeria', ciudad })
+    .insert({ nombre: texto(d.empresa, 'nombre de la empresa'), tipo: d.tipoEmpresa, ciudad })
     .select('id').single();
   if (error) throw error;
   try {

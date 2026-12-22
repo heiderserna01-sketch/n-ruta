@@ -234,9 +234,16 @@ for (const campo of document.querySelectorAll('input[type="password"]')) {
 }
 $('form-registro').addEventListener('change', (e) => {
   if (e.target.name !== 'tipo') return;
-  for (const el of $('form-registro').querySelectorAll('[data-solo]')) el.hidden = el.dataset.solo !== e.target.value;
-  $('form-registro').elements.empresa.required = e.target.value === 'empresa';
+  soloDelTipo(e.target.value);
 });
+// Los campos del otro tipo de cuenta se ocultan y dejan de ser obligatorios (si no, el formulario no se podría enviar).
+function soloDelTipo(tipo) {
+  for (const el of $('form-registro').querySelectorAll('[data-solo]')) {
+    el.hidden = el.dataset.solo !== tipo;
+    for (const campo of el.querySelectorAll('input, select')) campo.required = !el.hidden;
+  }
+}
+soloDelTipo('independiente');
 
 // Modo oscuro de entrada; la persona puede cambiar a claro y se recuerda.
 const temaGuardado = () => { try { return localStorage.getItem('n-ruta:tema'); } catch { return null; } };

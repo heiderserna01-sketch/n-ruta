@@ -244,7 +244,21 @@
     return elegido || { desvio: linea.length ? haversine(linea[0], punto) : 0, recorrido: 0 };
   }
 
-  const api = { estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  // Mensaje si la contraseña es débil: números seguidos como 12345 o 98765 (la misma regla está en la función cuentas).
+  function errorClave(clave) {
+    if (typeof clave !== 'string' || clave.length < 8) return 'La contraseña debe tener mínimo 8 caracteres.';
+    let corrida = 1;
+    let sentido = 0;
+    for (let i = 1; i < clave.length; i++) {
+      const paso = /\d/.test(clave[i]) && /\d/.test(clave[i - 1]) ? clave.charCodeAt(i) - clave.charCodeAt(i - 1) : 0;
+      corrida = Math.abs(paso) === 1 && (paso === sentido || corrida === 1) ? corrida + 1 : 1;
+      sentido = Math.abs(paso) === 1 ? paso : 0;
+      if (corrida >= 5) return 'La contraseña no puede tener números consecutivos como 12345 o 98765.';
+    }
+    return '';
+  }
+
+  const api = { errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

@@ -48,6 +48,12 @@ const enLinea = [5, 9, 1, 10];
 const conFin = NR.regresoA(enLinea.map((a) => enLinea.map((b) => Math.abs(a - b))));
 assert.deepStrictEqual(NR.optimizar(conFin, true), [2, 1]);
 
+// Contraseñas con números consecutivos.
+for (const mala of ['123456789', '12345678', 'abc123456', 'Clave98765x', '987654321']) assert.notStrictEqual(NR.errorClave(mala), '', mala);
+for (const buena of ['Clave-de-prueba-9', 'abcd1234', '13579246', '12341234', '11111111', 'corto']) {
+  assert.strictEqual(NR.errorClave(buena) === '', buena !== 'corto', buena);
+}
+
 const t0 = Date.parse('2026-12-23T12:00:00Z');
 const abierto = { inicio: '2026-12-23T12:00:00Z', minutos: 480, fin: null };
 const horas = (h) => NR.estadoTurno(abierto, t0 + h * 3600000);

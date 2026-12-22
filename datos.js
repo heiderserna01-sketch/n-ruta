@@ -56,12 +56,18 @@ async function mensajeros() {
     .sort((a, b) => b.activo - a.activo);
 }
 
+function validarClave(clave) {
+  const motivo = NR.errorClave(clave);
+  if (motivo) throw new Error(motivo);
+}
+
 // Traduce las operaciones de la app a Supabase.
 async function pedir(metodo, url, datos = {}) {
   const [, recurso, id, extra] = url.split('/').filter(Boolean);
   const operacion = `${metodo} ${recurso}${id ? ' :id' : ''}${extra ? ` ${extra}` : ''}`;
   switch (operacion) {
     case 'POST registro':
+      validarClave(datos.clave);
       await funcion({ ...datos, accion: 'registro' });
       return entrarCon(datos.correo, datos.clave);
     case 'POST recuperar':
@@ -69,6 +75,7 @@ async function pedir(metodo, url, datos = {}) {
     case 'POST nueva-clave': {
       const { data } = await sb.auth.getSession();
       if (!data.session) throw new Error('El enlace venció. Pide uno nuevo.');
+      validarClave(datos.nueva);
       const { error } = await sb.auth.updateUser({ password: datos.nueva });
       if (error) throw new Error('No se pudo cambiar. Usa una contraseña distinta, de mínimo 8 caracteres.');
       return;
@@ -82,6 +89,7 @@ async function pedir(metodo, url, datos = {}) {
     case 'POST clave': {
       const yo = await miPerfil();
       await entrarCon(yo.correo, datos.actual).catch(() => { throw new Error('La contraseña actual no es correcta.'); });
+      validarClave(datos.nueva);
       const { error } = await sb.auth.updateUser({ password: datos.nueva });
       if (error) throw new Error('No se pudo cambiar. Usa una contraseña distinta, de mínimo 8 caracteres.');
       return;
@@ -89,6 +97,7 @@ async function pedir(metodo, url, datos = {}) {
     case 'GET mensajeros':
       return mensajeros();
     case 'POST mensajeros':
+      validarClave(datos.clave);
       return funcion({ ...datos, accion: 'crear-mensajero' });
     case 'PATCH mensajeros :id':
       return funcion({ ...datos, id, accion: 'editar-mensajero' });
