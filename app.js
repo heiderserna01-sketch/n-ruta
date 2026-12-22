@@ -47,16 +47,29 @@ async function pedirJson(url) {
   return datos;
 }
 
-async function buscar(consulta) {
+async function buscarTodas(consulta, extra) {
   const q = new URLSearchParams({
-    SingleLine: consulta, f: 'json', maxLocations: '1', countryCode: 'COL', outFields: 'Addr_type',
+    SingleLine: consulta, f: 'json', maxLocations: '1', countryCode: 'COL', outFields: 'Addr_type,City', ...extra,
   });
-  const c = (await pedirJson(`${GEOCODER}?${q}`)).candidates?.[0];
-  if (!c) return null;
-  return {
+  return ((await pedirJson(`${GEOCODER}?${q}`)).candidates || []).map((c) => ({
     lat: c.location.y, lng: c.location.x, hallado: c.address,
-    tipo: c.attributes.Addr_type, puntaje: c.score,
-  };
+    tipo: c.attributes.Addr_type, puntaje: c.score, municipio: c.attributes.City,
+  }));
+}
+const buscar = async (consulta) => (await buscarTodas(consulta))[0] || null;
+
+// Unos 28 km alrededor de la ciudad: en un área metropolitana se reparte en varios municipios.
+const zonas = new Map();
+async function zonaDe(ciudad) {
+  if (!zonas.has(ciudad)) {
+    const centro = await buscar(ciudad);
+    if (!centro) return null;
+    const { lat, lng } = centro;
+    zonas.set(ciudad, {
+      location: `${lng},${lat}`, searchExtent: `${lng - 0.25},${lat - 0.25},${lng + 0.25},${lat + 0.25}`, maxLocations: '6',
+    });
+  }
+  return zonas.get(ciudad);
 }
 
 async function ubicar(direccion) {
@@ -66,17 +79,19 @@ async function ubicar(direccion) {
   const ciudad = $('ciudad').value.trim();
   const conCiudad = (d) => (ciudad ? `${d}, ${ciudad}` : d);
   const enCiudad = (r) => !ciudad || NR.sinTildes(r.hallado).includes(NR.sinTildes(ciudad));
-  const exacta = (r) =>
-    r && ['PointAddress', 'StreetAddress', 'Subaddress', 'POI'].includes(r.tipo) && r.puntaje >= 90 && enCiudad(r) &&
-    NR.coincide(direccion, r.hallado);
 
   const directa = await buscar(conCiudad(direccion));
-  if (exacta(directa)) return { ...directa, dudosa: false };
+  const enDirecta = NR.elegir(directa ? [directa] : [], direccion, ciudad);
+  if (enDirecta && !enDirecta.dudosa) return enDirecta;
+
+  const zona = ciudad && await zonaDe(ciudad);
+  const vecina = zona && NR.elegir(await buscarTodas(direccion, zona), direccion, ciudad);
+  if (vecina || enDirecta) return vecina || enDirecta;
 
   const interseccion = NR.cruce(direccion);
   if (interseccion) {
     const r = await buscar(conCiudad(interseccion));
-    if (r && r.tipo === 'StreetInt' && enCiudad(r)) return { ...r, dudosa: true };
+    if (r && r.tipo === 'StreetInt' && enCiudad(r) && /\d/.test(r.hallado.split(',')[0])) return { ...r, dudosa: true };
   }
   // Un resultado que solo señala la ciudad o el barrio no sirve para repartir.
   const util = directa && !['Locality', 'Postal', 'PostalExt'].includes(directa.tipo) && enCiudad(directa);

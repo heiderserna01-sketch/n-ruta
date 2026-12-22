@@ -73,6 +73,9 @@ p.error:empty, #estado:empty { display: none; }
 .portada p { max-width: 44ch; opacity: .85; }
 .portada ul { list-style: none; margin: 16px 0 0; padding: 0; }
 .portada li { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-weight: 600; }
+.clave { display: block; position: relative; margin-top: 6px; }
+.clave input { margin: 0; padding-right: 50px; }
+button.ver-clave { position: absolute; top: 0; bottom: 0; right: 4px; width: 42px; height: 38px; margin: auto 0; padding: 0; background: none; color: var(--tenue); }
 .formularios { display: flex; flex-direction: column; justify-content: safe center; padding: 24px; overflow: auto; }
 .formularios > form { width: min(440px, 100%); margin: auto; padding: 24px; }
 fieldset.opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; padding: 0; border: 0; }

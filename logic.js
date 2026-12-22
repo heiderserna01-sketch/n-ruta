@@ -15,7 +15,7 @@
   // "Calle 10 # 43E-31" -> "Calle 10 con Carrera 43E". Devuelve null si no aplica.
   function cruce(direccion) {
     const m = direccion.match(
-      /^\s*([a-záéíóú]+)\.?\s*(\d+\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?)\s*(?:#|n[°º]\.?|no\.)\s*(\d+\s?[a-z]?(?:\s?bis)?)\s*[-–\s]\s*\d+/i
+      /^\s*([a-záéíóú]+)\.?\s*(\d+\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?)\s*(?:#|n[°º]\.?|no\.)\s*(\d+\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?)\s*[-–\s]\s*\d+/i
     );
     if (!m) return null;
     const via = VIAS[sinTildes(m[1])];
@@ -29,13 +29,27 @@
     return (sinTildes(direccion).match(/\d+(?:[a-z](?![a-z]))?/g) || []).map((x) => x.replace(/^0+(?=\d)/, ''));
   }
 
-  // true si el resultado del buscador conserva los mismos números y letras que se pidieron.
+  // true si el resultado del buscador conserva los mismos números, letras y "Sur/Norte" que se pidieron.
   function coincide(pedida, hallada) {
-    const via = pedida.match(/^[^\d]*\d+\s?[a-z]?.*?(?:#|n[°º]|no\.)\s*\d+\s?[a-z]?\s*[-–\s]\s*\d+/i);
+    const via = pedida.match(/^[^\d]*\d+\s?[a-z]?.*?(?:#|n[°º]|no\.)\s*\d+\s?[a-z]?(?:\s?bis)?(?:\s*(?:sur|norte|este|oeste))?\s*[-–\s]\s*\d+/i);
     if (!via) return true;
     const limpiar = (t) => numeros(t.replace(/(\d)\s([a-z])(?![a-z])/gi, '$1$2'));
-    const b = limpiar(hallada.split(',')[0]);
-    return limpiar(via[0]).every((x, i) => x === b[i]);
+    const rumbos = (t) => (sinTildes(t).match(/(?<![a-z])(sur|norte|este|oeste)(?![a-z])/g) || []).join();
+    const primera = hallada.split(',')[0];
+    const b = limpiar(primera);
+    return rumbos(via[0]) === rumbos(primera) && limpiar(via[0]).every((x, i) => x === b[i]);
+  }
+
+  // Entre los resultados con la placa exacta: primero el municipio que nombra la línea, luego la ciudad escrita.
+  // Si no es ninguno de los dos (un municipio vecino) queda marcado para revisar.
+  function elegir(candidatos, direccion, ciudad) {
+    const exactas = candidatos.filter((r) =>
+      ['PointAddress', 'StreetAddress', 'Subaddress', 'POI'].includes(r.tipo) && r.puntaje >= 90 && coincide(direccion, r.hallado));
+    const linea = sinTildes(direccion);
+    const nombrada = exactas.find((r) => r.municipio && new RegExp('(?<![a-z])' + sinTildes(r.municipio) + '(?![a-z])').test(linea));
+    const local = exactas.find((r) => sinTildes(r.hallado).includes(sinTildes(ciudad)));
+    const r = nombrada || local || exactas[0];
+    return r ? { ...r, dudosa: !(nombrada || local) } : null;
   }
 
   // Coordenadas escritas directamente o dentro de un enlace de Google Maps / Waze.
@@ -230,7 +244,7 @@
     return elegido || { desvio: linea.length ? haversine(linea[0], punto) : 0, recorrido: 0 };
   }
 
-  const api = { estadoTurno, regresoA, instruccion,progreso, coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

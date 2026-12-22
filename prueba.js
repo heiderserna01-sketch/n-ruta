@@ -57,6 +57,18 @@ assert.strictEqual(horas(10).abierto, false); // vencido
 assert.strictEqual(NR.estadoTurno({ ...abierto, fin: abierto.inicio }, t0).abierto, false);
 assert.strictEqual(NR.estadoTurno(null, t0).abierto, false);
 
+// Direcciones con "Sur" y de un municipio vecino (respuestas reales del buscador).
+assert.strictEqual(NR.cruce('Carrera 42 #37 Sur-60'), 'Carrera 42 con Calle 37 Sur');
+assert.ok(NR.coincide('Carrera 43 #38 Sur-35', 'Carrera 43 38 Sur 35, Zona Centro, Envigado'));
+assert.ok(!NR.coincide('Carrera 43 #38 Sur-35', 'Carrera 43 38 35, Croacia, Bello'));
+assert.ok(!NR.coincide('Carrera 43 #38 Sur-35', 'Carrera 43C 38 35, San Diego, Medellín'));
+assert.ok(!NR.coincide('Carrera 43 #38 Sur-35', 'Carrera 43 38A Sur 35, Zona Centro, Envigado'));
+const hallazgo = (hallado, municipio) => ({ hallado, municipio, tipo: 'PointAddress', puntaje: 100 });
+const envigado = hallazgo('Carrera 48 32B Sur 139, Las Vegas, Envigado, Antioquia', 'Envigado');
+assert.strictEqual(NR.elegir([envigado], 'Carrera 48 #32B Sur-139 C.C. Viva Envigado.', 'Medellín').dudosa, false);
+assert.strictEqual(NR.elegir([envigado], 'Carrera 48 #32B Sur-139', 'Medellín').dudosa, true); // vecino sin nombrarlo: revisar
+assert.strictEqual(NR.elegir([{ ...envigado, puntaje: 80 }], 'Carrera 48 #32B Sur-139', 'Medellín'), null);
+
 const paradas = Array.from({ length: 9 }, (_, i) => ({ lat: i, lng: i }));
 const tramos = NR.enlacesMaps(paradas, 4, 'driving');
 assert.deepStrictEqual(tramos.map((t) => [t.desde, t.hasta]), [[1, 4], [5, 8], [9, 9]]);

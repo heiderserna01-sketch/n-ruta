@@ -149,6 +149,21 @@ for (const b of document.querySelectorAll('[data-ver]')) {
     for (const id of ['form-entrar', 'form-registro']) $(id).hidden = id !== b.dataset.ver;
   };
 }
+// Botón de ojo para ver la contraseña que se está escribiendo.
+for (const campo of document.querySelectorAll('input[type="password"]')) {
+  const caja = crear('span', '', 'clave');
+  const mostrar = (si) => {
+    campo.type = si ? 'text' : 'password';
+    ver.replaceChildren(icono(si ? 'ojo-no' : 'ojo'));
+    ver.setAttribute('aria-label', si ? 'Ocultar contraseña' : 'Ver contraseña');
+  };
+  const ver = boton('', () => mostrar(campo.type === 'password'), 'ojo', 'ver-clave', 'Ver contraseña');
+  campo.replaceWith(caja);
+  caja.append(campo, ver);
+  // Al enviar o limpiar vuelve a quedar oculta.
+  campo.form.addEventListener('submit', () => mostrar(false));
+  campo.form.addEventListener('reset', () => mostrar(false));
+}
 $('form-registro').addEventListener('change', (e) => {
   if (e.target.name !== 'tipo') return;
   for (const el of $('form-registro').querySelectorAll('[data-solo]')) el.hidden = el.dataset.solo !== e.target.value;
