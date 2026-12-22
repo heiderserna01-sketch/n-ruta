@@ -48,6 +48,15 @@ const enLinea = [5, 9, 1, 10];
 const conFin = NR.regresoA(enLinea.map((a) => enLinea.map((b) => Math.abs(a - b))));
 assert.deepStrictEqual(NR.optimizar(conFin, true), [2, 1]);
 
+const t0 = Date.parse('2026-12-23T12:00:00Z');
+const abierto = { inicio: '2026-12-23T12:00:00Z', minutos: 480, fin: null };
+const horas = (h) => NR.estadoTurno(abierto, t0 + h * 3600000);
+assert.deepStrictEqual([horas(1).abierto, horas(1).cumplido], [true, false]);
+assert.deepStrictEqual([horas(8).abierto, horas(8).cumplido], [true, true]);
+assert.strictEqual(horas(10).abierto, false); // vencido
+assert.strictEqual(NR.estadoTurno({ ...abierto, fin: abierto.inicio }, t0).abierto, false);
+assert.strictEqual(NR.estadoTurno(null, t0).abierto, false);
+
 const paradas = Array.from({ length: 9 }, (_, i) => ({ lat: i, lng: i }));
 const tramos = NR.enlacesMaps(paradas, 4, 'driving');
 assert.deepStrictEqual(tramos.map((t) => [t.desde, t.hasta]), [[1, 4], [5, 8], [9, 9]]);

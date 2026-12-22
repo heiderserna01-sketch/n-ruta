@@ -1,0 +1,128 @@
+// Prueba las migraciones y sus permisos en un Postgres local (no toca Supabase).
+// npm install --no-save @electric-sql/pglite@0.3 && node prueba-base.js
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { PGlite } = require('@electric-sql/pglite');
+
+const leer = (...p) => fs.readFileSync(path.join(__dirname, 'supabase', ...p), 'utf8');
+const migraciones = fs.readdirSync(path.join(__dirname, 'supabase', 'migrations')).sort();
+
+// Lo mínimo de Supabase que usan las migraciones.
+const BASE = `
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable as
+$$ select nullif(current_setting('prueba.uid', true), '')::uuid $$;
+grant usage on schema auth, public to anon, authenticated, service_role;
+create publication supabase_realtime;
+`;
+
+const U = (n) => `00000000-0000-0000-0000-00000000000${n}`;
+const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
+
+(async () => {
+  const db = new PGlite();
+  await db.exec(BASE);
+  for (const m of migraciones) await db.exec(leer('migrations', m));
+
+  await db.exec(`
+    insert into public.empresas (nombre, tipo, ciudad) values ('A', 'mensajeria', 'M'), ('B', 'tienda', 'M');
+    insert into auth.users select unnest(array['${JEFE}','${MOTO}','${MOTO2}','${OTRO}','${LIBRE}']::uuid[]);
+    insert into public.perfiles (id, nombre, correo, telefono, ciudad, rol, empresa_id) values
+      ('${JEFE}', 'jefe', 'j@x', '3', 'M', 'admin', 1),
+      ('${MOTO}', 'moto', 'm@x', '3', 'M', 'mensajero', 1),
+      ('${MOTO2}', 'moto2', 'n@x', '3', 'M', 'mensajero', 1),
+      ('${OTRO}', 'otro', 'o@x', '3', 'M', 'admin', 2),
+      ('${LIBRE}', 'libre', 'l@x', '3', 'M', 'independiente', null);
+  `);
+
+  // Ejecuta como un usuario con sesión, con las reglas RLS activas.
+  async function como(uid, sql) {
+    await db.exec(`set prueba.uid = '${uid}'; set role authenticated;`);
+    try {
+      return (await db.query(sql)).rows;
+    } finally {
+      await db.exec('reset role;');
+    }
+  }
+  const falla = (uid, sql, patron) => assert.rejects(como(uid, sql), patron, sql);
+  const admin = async (sql) => (await db.query(sql)).rows;
+  const posicion = (u) => `insert into public.posiciones (usuario_id, empresa_id, lat, lng) values ('${u}', 1, 6, -75)
+    on conflict (usuario_id) do update set lat = excluded.lat, actualizado = now()`;
+  const turno = (accion, u) => `select * from public.marcar_turno('${accion}'${u ? `, '${u}'` : ''})`;
+  const horario = (u, e, s) => `select public.asignar_turno('${u}', ${e ? `'${e}'` : 'null'}, ${s ? `'${s}'` : 'null'})`;
+  const atrasar = (u, horas) => db.exec(`update public.turnos set inicio = now() - interval '${horas} hours' where usuario_id = '${u}' and fin is null`);
+
+  // Sin turno no hay ubicación ni ingreso.
+  await falla(MOTO, posicion(MOTO), /row-level security/);
+  await falla(MOTO, turno('ingreso'), /no te ha asignado turno/);
+
+  // El horario lo pone solo su administrador, de 8 a 10 horas.
+  await falla(MOTO, horario(MOTO, '07:00', '16:00'), /permiso/);
+  await falla(OTRO, horario(MOTO, '07:00', '16:00'), /no encontrado/);
+  await falla(JEFE, horario(MOTO, '07:00', '12:00'), /entre 8 y 10/);
+  await falla(JEFE, horario(MOTO, '07:00', '18:00'), /entre 8 y 10/);
+  await falla(JEFE, horario(MOTO, '07:00', null), /turno_de_8_a_10_horas/);
+  await como(JEFE, horario(MOTO, '22:00', '06:00')); // nocturno, 8 horas
+  await como(JEFE, horario(MOTO, '07:00', '16:00'));
+  await falla(MOTO, `update public.perfiles set turno_salida = '15:00' where id = '${MOTO}'`, /permission denied/);
+
+  // Ingreso: activa la ubicación, que ya no se puede borrar, y la salida queda bloqueada.
+  assert.strictEqual((await como(MOTO, turno('ingreso')))[0].minutos, 540);
+  await como(MOTO, posicion(MOTO));
+  await como(MOTO, `delete from public.posiciones where usuario_id = '${MOTO}'`);
+  assert.strictEqual((await admin('select * from public.posiciones')).length, 1);
+  await falla(MOTO, turno('salida'), /turno completo/);
+  await falla(MOTO, turno('ingreso'), /Ya hay un turno abierto/);
+  await falla(MOTO, `update public.turnos set fin = now()`, /permission denied/);
+  await falla(MOTO, `delete from public.turnos`, /permission denied/);
+  await falla(MOTO, turno('salida', MOTO2), /permiso/);
+
+  // Aislamiento: cada quien ve lo suyo.
+  assert.strictEqual((await como(JEFE, 'select * from public.turnos')).length, 1);
+  assert.strictEqual((await como(MOTO, 'select * from public.turnos')).length, 1);
+  assert.strictEqual((await como(MOTO2, 'select * from public.turnos')).length, 0);
+  assert.strictEqual((await como(OTRO, 'select * from public.turnos')).length, 0);
+  assert.strictEqual((await como(LIBRE, 'select * from public.turnos')).length, 0);
+  await falla(OTRO, turno('salida', MOTO), /no encontrado/);
+  await falla(LIBRE, turno('ingreso'), /permiso/);
+
+  // Cumplido el turno, el mensajero marca salida; se borra la posición y no repite el mismo día.
+  await atrasar(MOTO, 9.01);
+  assert.strictEqual((await como(MOTO, turno('salida')))[0].fin_por, 'mensajero');
+  assert.strictEqual((await admin('select * from public.posiciones')).length, 0);
+  await falla(MOTO, posicion(MOTO), /row-level security/);
+  await db.exec(`update public.turnos set inicio = now(), fin = now() where usuario_id = '${MOTO}'`);
+  await falla(MOTO, turno('ingreso'), /turno de hoy/);
+
+  // El administrador marca ingreso y salida cuando quiera, aun sin horario.
+  assert.strictEqual((await como(JEFE, turno('ingreso', MOTO)))[0].inicio_por, 'admin');
+  await como(MOTO, posicion(MOTO));
+  assert.strictEqual((await como(JEFE, turno('salida', MOTO)))[0].fin_por, 'admin');
+  assert.strictEqual((await como(JEFE, turno('ingreso', MOTO2)))[0].minutos, 480);
+
+  // Si nadie marca la salida, a las 2 horas de cumplido deja de aceptarse la ubicación.
+  await como(MOTO2, posicion(MOTO2));
+  await atrasar(MOTO2, 10.1);
+  await falla(MOTO2, posicion(MOTO2), /row-level security/);
+  await como(JEFE, turno('ingreso', MOTO2));
+  assert.strictEqual((await admin(`select fin_por from public.turnos where usuario_id = '${MOTO2}' order by id limit 1`))[0].fin_por, 'automatico');
+
+  // Desactivar cierra el turno (lo hace la Edge Function con la clave de servicio).
+  await db.exec(`update public.perfiles set activo = false where id = '${MOTO2}'`);
+  assert.strictEqual((await admin('select * from public.turnos where fin is null')).length, 0);
+  await falla(JEFE, turno('ingreso', MOTO2), /desactivado/);
+
+  // La reversa deja la base como antes, y la migración se puede volver a aplicar.
+  await db.exec(leer('reversas', 'turnos.sql'));
+  await como(MOTO, posicion(MOTO));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
+
+  console.log('Base de datos: migraciones, turnos, permisos y reversa, todo bien.');
+  await db.close();
+})().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

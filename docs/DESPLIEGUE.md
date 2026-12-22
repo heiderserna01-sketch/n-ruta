@@ -27,7 +27,16 @@ curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A
 
 La clave no va en el código ni en `config.js`.
 
+## Probar la base sin tocar Supabase
+
+```
+npm install --no-save @electric-sql/pglite@0.3
+node prueba-base.js
+```
+
 ## Publicar
+
+**La rama `turnos` se publica solo después de aplicar `supabase/migrations/20261222171000_turnos.sql`.** Sin ella se rompen la lista de mensajeros y la pantalla del mensajero. Para deshacerla: `supabase/reversas/turnos.sql`.
 
 ```
 node prueba.js

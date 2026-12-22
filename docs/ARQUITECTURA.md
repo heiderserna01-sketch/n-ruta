@@ -39,6 +39,7 @@ Los scripts son clásicos y comparten variables globales; el orden en `index.htm
 | `historial.js` | Cola de entregas marcadas; reintenta sin señal |
 | `navegar.js` | Modo "Iniciar ruta": guiado con voz |
 | `salida.js` | Panel "Antes de salir": tráfico en el mapa y con qué navegar |
+| `turno.js` | Turno laboral del mensajero; enciende y apaga la ubicación |
 | `tablero.js` | Dashboard e histórico por mensajero |
 | `equipo.js` | Mensajeros, zonas y mapa en tiempo real |
 | `contratos.js` | Solicitudes de mensajeros y postulaciones |
@@ -97,6 +98,18 @@ Migraciones en `supabase/migrations/`, con las mismas versiones que las aplicada
 
 El aislamiento entre empresas se hace con RLS sobre `privado.mi_rol()` y `privado.mi_empresa()`; un usuario desactivado no tiene rol. El disparador `validar_respuesta` impide responder dos veces o superar los cupos.
 
+### Turno laboral
+
+Migración `turnos` (tabla `turnos`, columnas `turno_entrada` y `turno_salida` en `perfiles`). Se escribe solo con dos funciones:
+
+| Función (`rpc`) | Quién | Regla |
+| --- | --- | --- |
+| `asignar_turno(mensajero, entrada, salida)` | `admin` | De 8 a 10 horas; admite turnos nocturnos |
+| `marcar_turno(accion, mensajero)` | `mensajero` | Un ingreso por día; la salida solo al cumplir el turno |
+| `marcar_turno(accion, mensajero)` | `admin` | Ingreso o salida en cualquier momento |
+
+La base solo acepta la ubicación con un turno abierto y no deja borrarla mientras dure. Si nadie marca la salida, el turno vence 2 horas después de cumplido. El mensajero no tiene interruptor y no puede cerrar sesión con un turno abierto. Con la app cerrada o fuera de pantalla no se envía ubicación: el administrador ve "Sin señal".
+
 ## Datos guardados en el navegador
 
 | Clave de `localStorage` | Contenido |
@@ -125,6 +138,7 @@ El aislamiento entre empresas se hace con RLS sobre `privado.mi_rol()` y `privad
 | Comando | Qué cubre |
 | --- | --- |
 | `node prueba.js` | Direcciones, optimizador contra fuerza bruta, giros, cola del histórico |
+| `node prueba-base.js` | Migraciones, reglas de turnos, permisos y reversa en un Postgres local |
 | `node prueba-supabase.js` | Permisos, aislamiento entre empresas y contratos. Requiere un proyecto de pruebas |
 
 No hay todavía pruebas de interfaz dentro del repositorio.

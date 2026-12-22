@@ -205,4 +205,9 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 #salida small { font-weight: 700; color: var(--bien); text-transform: uppercase; }
 #salida > b { margin-bottom: 4px; }
 #salida:not([hidden]) ~ #navegar .iniciar { display: none; }
+.horario { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 10px 0 8px; }
+.horario label { flex: 1; min-width: 104px; margin: 0; font-size: .75rem; }
+.horario input { margin-top: 4px; padding: 8px 10px; }
+.horario button { width: auto; margin: 0; padding: 9px 12px; font-size: .8rem; }
+.lista .marcar-turno { padding: 9px 12px; font-size: .85rem; }
 #navegar .iniciar { min-height: 54px; font-size: 1.05rem; background: var(--bien); color: #fff; }

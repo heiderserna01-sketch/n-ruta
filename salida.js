@@ -74,6 +74,7 @@ const Salida = (() => {
       crear('small', 'Antes de salir'),
       crear('b', destino.texto),
       aviso,
+      ...(Turno.abierto() ? [crear('p', 'Con Waze o Google Maps en pantalla, tu ubicación se pausa hasta que vuelvas a N-ruta.', 'ayuda')] : []),
       waze,
       maps,
       boton('Guía por voz de N-ruta (sin tráfico)', () => { cerrar(); Navegacion.iniciar(destino); }, 'navegar', 'secundario'),

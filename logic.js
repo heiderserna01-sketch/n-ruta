@@ -160,6 +160,16 @@
     return m.slice(0, n).map((fila) => [fila[n], ...fila.slice(1, n)]);
   }
 
+  // Un turno vence solo 2 horas después de cumplido (la base usa la misma regla).
+  function estadoTurno(turno, ahora) {
+    const cerrado = { abierto: false, cumplido: false };
+    if (!turno || turno.fin) return cerrado;
+    const inicio = Date.parse(turno.inicio);
+    const cumple = inicio + turno.minutos * 60000;
+    if (ahora >= cumple + 2 * 3600000) return cerrado;
+    return { abierto: true, cumplido: ahora >= cumple, inicio, cumple };
+  }
+
   // Enlaces de Google Maps partidos en tramos, porque Maps limita las paradas por enlace.
   function enlacesMaps(paradas, porTramo, modo) {
     const p = (x) => `${x.lat.toFixed(6)},${x.lng.toFixed(6)}`;
@@ -220,7 +230,7 @@
     return elegido || { desvio: linea.length ? haversine(linea[0], punto) : 0, recorrido: 0 };
   }
 
-  const api = { regresoA, instruccion,progreso, coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { estadoTurno, regresoA, instruccion,progreso, coincide, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

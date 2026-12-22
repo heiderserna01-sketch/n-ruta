@@ -8,23 +8,51 @@ const Equipo = (() => {
   let capa = null;
   let encuadrado = false;
 
-  const enLinea = (m) => m.actualizado && Date.now() - m.actualizado < SIN_SENAL;
+  const turnoDe = (m) => NR.estadoTurno(m.turno, Date.now());
+  const enLinea = (m) => turnoDe(m).abierto && m.actualizado && Date.now() - m.actualizado < SIN_SENAL;
+  const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  const borradores = new Map(); // horario a medio escribir, para no perderlo al redibujar
 
   function senal(m) {
     if (!m.activo) return 'Desactivado';
-    if (!m.actualizado) return 'No está compartiendo ubicación';
+    if (!turnoDe(m).abierto) return 'Fuera de turno';
+    if (!m.actualizado) return 'En turno, sin ubicación';
     const min = Math.floor((Date.now() - m.actualizado) / 60000);
     return enLinea(m) ? 'En línea' : `Sin señal hace ${min} min`;
   }
 
-  async function cambiar(id, datos) {
+  async function hacer(tarea) {
     try {
-      await pedir('PATCH', `/api/mensajeros/${id}`, datos);
+      await tarea();
       $('equipo-estado').textContent = '';
     } catch (e) {
       $('equipo-estado').textContent = e.message;
     }
     await cargar();
+  }
+  const cambiar = (id, datos) => hacer(() => pedir('PATCH', `/api/mensajeros/${id}`, datos));
+
+  function turnoLaboral(m) {
+    const caja = crear('div', '', 'horario');
+    const campo = (nombre, texto) => {
+      const etiqueta = crear('label', texto);
+      const entrada = crear('input');
+      entrada.type = 'time';
+      entrada.value = borradores.get(m.id)?.[nombre] ?? (m[`turno_${nombre}`] || '').slice(0, 5);
+      entrada.oninput = () => borradores.set(m.id, { ...borradores.get(m.id), [nombre]: entrada.value });
+      etiqueta.append(entrada);
+      return etiqueta;
+    };
+    const desde = campo('entrada', 'Entrada');
+    const hasta = campo('salida', 'Salida');
+    caja.append(desde, hasta, boton('Guardar turno', () => hacer(async () => {
+      const entrada = desde.control.value;
+      const salida = hasta.control.value;
+      if (Boolean(entrada) !== Boolean(salida)) throw new Error('Completa la hora de entrada y la de salida.');
+      await pedir('PATCH', `/api/horarios/${m.id}`, { entrada, salida });
+      borradores.delete(m.id);
+    }), null, 'secundario'));
+    return caja;
   }
 
   function fila(m) {
@@ -34,6 +62,14 @@ const Equipo = (() => {
     li.append(nombre, crear('span', senal(m), `etiqueta${enLinea(m) ? ' en-linea' : ''}`));
     li.append(crear('div', `${m.vehiculo} · ${m.telefono} · ${m.correo}`, 'nota'));
     if (m.total) li.append(crear('div', `Entregas: ${m.entregadas} de ${m.total}`, 'nota'));
+    const t = turnoDe(m);
+    if (t.abierto) li.append(crear('div', `En turno desde las ${hora(t.inicio)} · lo cumple a las ${hora(t.cumple)}`, 'nota'));
+    if (m.activo) {
+      const accion = t.abierto ? 'salida' : 'ingreso';
+      li.append(turnoLaboral(m), boton(`Marcar ${accion}`, () => {
+        if (confirm(`¿Marcar ${accion} a ${m.nombre}?`)) hacer(() => pedir('POST', '/api/turno', { accion, mensajero: m.id }));
+      }, 'check', 'marcar-turno'));
+    }
 
     const acciones = crear('div', '', 'acciones');
     const zona = crear('select');
@@ -60,15 +96,16 @@ const Equipo = (() => {
     const visibles = lista.filter((m) => !filtro || m.zona === filtro);
     $('conteo').textContent = `${visibles.length} mensajero(s) · ${visibles.filter(enLinea).length} en línea`;
     if (!lista.length) $('conteo').textContent = 'Aún no tienes mensajeros. Crea el primero arriba.';
-    // No redibujar mientras el administrador está eligiendo una zona.
-    if (!$('mensajeros').contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') {
+    // No redibujar mientras el administrador elige una zona o escribe un horario.
+    const enfocado = document.activeElement;
+    if (!$('mensajeros').contains(enfocado) || !['SELECT', 'INPUT'].includes(enfocado.tagName)) {
       $('mensajeros').replaceChildren(...visibles.map(fila));
     }
     if (!mapa) return;
     capa.clearLayers();
     const puntos = [];
     for (const m of visibles) {
-      if (!m.actualizado || !m.activo) continue;
+      if (!m.actualizado || !m.activo || !turnoDe(m).abierto) continue;
       const nombre = crear('span', `${m.nombre}${m.zona ? ` · ${m.zona}` : ''}`);
       L.marker([m.lat, m.lng], {
         icon: L.divIcon({ className: `pin ${enLinea(m) ? 'entregada' : 'dudosa'}`, html: '<svg class="icono"><use href="#i-moto"/></svg>', iconSize: [38, 38] }),
@@ -110,6 +147,7 @@ const Equipo = (() => {
         Object.assign(m, p, { actualizado: Date.parse(p.actualizado) });
         pintarEquipo();
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'turnos' }, cargar)
       .subscribe();
     // Respaldo por si se corta el tiempo real; también actualiza los "sin señal".
     setInterval(() => { if (!$('vista-equipo').hidden && !document.hidden) cargar(); }, 15000);

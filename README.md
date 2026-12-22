@@ -8,7 +8,7 @@ App web para mensajeros: pegas varias direcciones y arma la ruta.
 
 - **Independiente:** crea rutas y se postula a contratos.
 - **Empresa o tienda (administrador):** crea mensajeros, les asigna zona (Norte, Sur, Oriente, Occidente), los ve en el mapa en tiempo real, tiene un dashboard con el histórico de entregas por mensajero y publica solicitudes de mensajeros.
-- **Mensajero de empresa:** lo crea el administrador; hace rutas y comparte su ubicación.
+- **Mensajero de empresa:** lo crea el administrador y le asigna un turno de 8 a 10 horas; marca ingreso y salida, y su ubicación va encendida mientras dura.
 
 Con la ruta creada, **Iniciar ruta** deja elegir: Waze o Google Maps (con tráfico en vivo) o la guía por voz de N-ruta, entrega por entrega. La guía propia no tiene tráfico y calcula recorridos de carro; la pantalla debe quedar encendida y con la app abierta.
 
@@ -33,12 +33,13 @@ Abre http://localhost:5173 (en Windows también sirve `iniciar.bat`). Usa la mis
 
 ```
 node prueba.js            # rutas, direcciones y cola del histórico
+node prueba-base.js       # migraciones y permisos en un Postgres local (ver docs/DESPLIEGUE.md)
 node prueba-supabase.js   # permisos; necesita un proyecto de pruebas (ver docs/DESPLIEGUE.md)
 ```
 
 ## Antes de usarlo con clientes
 
-- La ubicación se comparte solo mientras el mensajero la activa y tiene la app abierta. De la ubicación se guarda únicamente la última posición. De cada entrega marcada se guardan la dirección, la nota, el punto y la hora.
+- La ubicación se comparte durante el turno y solo con la app abierta y en pantalla. El mensajero debe estar informado y autorizarlo. De la ubicación se guarda únicamente la última posición. De cada entrega marcada se guardan la dirección, la nota, el punto y la hora.
 - Se tratan datos personales y ubicación: hace falta una política de tratamiento de datos (Ley 1581 de 2012) y autorización de los mensajeros.
 - El registro es abierto: no se verifica el correo ni que la empresa sea real. No hay recuperación de contraseña.
 - Los mapas, el buscador y las rutas usan servicios gratuitos (OpenStreetMap, ArcGIS, OSRM). Revisa sus condiciones antes de un uso comercial.

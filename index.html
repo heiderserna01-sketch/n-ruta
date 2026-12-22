@@ -98,9 +98,15 @@
   <main id="vista-ruta" class="dos-columnas" hidden>
     <section class="panel">
       <button type="button" class="asa" aria-label="Agrandar o reducir el panel"></button>
-      <div class="tarjeta" id="compartir" hidden>
-        <label class="check"><input type="checkbox" id="compartir-activo"> Compartir mi ubicación con mi empresa</label>
-        <p class="ayuda" id="compartir-estado">Apagado: tu empresa no puede ver dónde estás.</p>
+      <div class="tarjeta" id="turno" hidden>
+        <h3>Turno laboral</h3>
+        <p class="ayuda" id="turno-horario"></p>
+        <p id="turno-estado" role="status">Consultando tu turno…</p>
+        <button type="button" id="turno-ingreso" hidden>Marcar ingreso</button>
+        <p class="ayuda" id="turno-aviso" hidden>Al marcar ingreso autorizas que tu empresa vea tu ubicación hasta que termine el turno.</p>
+        <button type="button" id="turno-salida" class="secundario" hidden>Marcar salida</button>
+        <p class="ayuda" id="ubicacion-estado"></p>
+        <p class="ayuda" id="turno-abierto-aviso" hidden>Deja N-ruta abierta y en pantalla: si la cierras, bloqueas el celular o pasas a otra app, la ubicación se pausa y tu empresa lo ve.</p>
         <p class="ayuda">Las entregas que marques quedan en el histórico de tu empresa.</p>
       </div>
       <details class="tarjeta" id="editor" open>
@@ -253,6 +259,7 @@
   <script src="salida.js"></script>
   <script src="equipo.js"></script>
   <script src="contratos.js"></script>
+  <script src="turno.js"></script>
   <script src="cuenta.js"></script>
 </body>
 </html>

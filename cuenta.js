@@ -21,13 +21,14 @@ function formulario(id, enviar) {
   };
 }
 
+// Se enciende y apaga con el turno (turno.js): el mensajero no tiene interruptor.
 const Ubicacion = (() => {
   let vigia = null;
   let reloj = null;
   let ultima = null;
   let pantalla = null;
 
-  const decir = (t) => { $('compartir-estado').textContent = t; };
+  const decir = (t) => { $('ubicacion-estado').textContent = t; };
 
   async function enviar() {
     if (!ultima) return;
@@ -36,10 +37,16 @@ const Ubicacion = (() => {
       await pedir('POST', '/api/posicion', {
         ...ultima, total: paradas.length, entregadas: paradas.filter((p) => p.entregada).length,
       });
-      decir(`Compartiendo. Último envío: ${new Date().toLocaleTimeString('es-CO')}. Deja esta pantalla abierta.`);
+      decir(`Ubicación activa. Último envío: ${new Date().toLocaleTimeString('es-CO')}`);
     } catch (e) {
-      decir(`No se pudo enviar: ${e.message}`);
+      decir(`No se pudo enviar la ubicación: ${e.message}`);
     }
+  }
+
+  function recibir({ coords }) {
+    const primera = !ultima;
+    ultima = { lat: coords.latitude, lng: coords.longitude };
+    if (primera) enviar();
   }
 
   async function mantenerPantalla() {
@@ -55,36 +62,33 @@ const Ubicacion = (() => {
     clearInterval(reloj);
     pantalla?.release();
     vigia = reloj = ultima = pantalla = null;
-    $('compartir-activo').checked = false;
-    decir(mensaje || 'Apagado: tu empresa no puede ver dónde estás.');
+    decir(mensaje || 'Fuera de turno tu empresa no ve dónde estás.');
   }
 
   function empezar() {
-    if (!navigator.geolocation) return detener('Este navegador no permite ubicación.');
+    if (vigia !== null) return;
+    if (!navigator.geolocation) return decir('Este navegador no permite ubicación: usa otro para trabajar.');
     decir('Buscando tu ubicación…');
     vigia = navigator.geolocation.watchPosition(
-      ({ coords }) => {
-        const primera = !ultima;
-        ultima = { lat: coords.latitude, lng: coords.longitude };
-        if (primera) enviar();
-      },
-      (e) => (e.code === 1 ? detener('Permiso de ubicación denegado.') : decir('Sin señal de GPS, reintentando…')),
+      recibir,
+      (e) => (e.code === 1
+        ? detener('Permiso de ubicación denegado. Es obligatorio en tu turno: actívalo en los ajustes del navegador.')
+        : decir('Sin señal de GPS, reintentando…')),
       { enableHighAccuracy: true },
     );
     reloj = setInterval(enviar, 10000);
     mantenerPantalla();
   }
 
-  $('compartir-activo').onchange = async (e) => {
-    if (e.target.checked) return empezar();
-    detener();
-    await pedir('DELETE', '/api/posicion').catch(() => decir('Apagado. No se pudo avisar al servidor.'));
-  };
   document.addEventListener('visibilitychange', () => {
-    if (vigia !== null && document.visibilityState === 'visible') mantenerPantalla();
+    if (vigia === null) return;
+    // Fuera de pantalla el GPS puede congelarse: no se reenvía una posición vieja como actual.
+    if (document.hidden) return (ultima = null);
+    mantenerPantalla();
+    navigator.geolocation.getCurrentPosition(recibir, () => {}, { enableHighAccuracy: true });
   });
 
-  return { detener };
+  return { empezar, detener };
 })();
 
 const ICONOS = { tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
@@ -121,6 +125,7 @@ function entrar(usuario) {
     }),
     boton('Salir', async () => {
       if (usuario.rol === 'mensajero') {
+        if (Turno.abierto()) return alert('Tienes un turno abierto. Marca la salida al cumplirlo o pide a tu empresa que lo cierre.');
         Ubicacion.detener();
         await pedir('DELETE', '/api/posicion').catch(() => {});
       }
@@ -128,7 +133,7 @@ function entrar(usuario) {
       location.reload();
     }, 'salir'),
   );
-  $('compartir').hidden = usuario.rol !== 'mensajero';
+  if (usuario.rol === 'mensajero') Turno.iniciar(usuario);
   if (usuario.rol !== 'admin') cargarRuta(usuario);
   if (usuario.rol === 'admin') { Equipo.iniciar(); Tablero.iniciar(); }
   Historial.iniciar(usuario);

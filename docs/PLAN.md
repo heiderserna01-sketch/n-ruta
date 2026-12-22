@@ -70,6 +70,10 @@ Cada fase termina con pruebas, documentación al día y tu revisión.
 
 - **Tráfico al iniciar ruta:** panel "Antes de salir" con Waze y Google Maps (tráfico en vivo).
 
+### Programado y sin publicar
+- **Turno laboral** (rama `turnos`): horario de 8 a 10 horas, ingreso y salida, ubicación obligatoria en turno, control del administrador. Falta aplicar la migración en Supabase y probarlo con un celular.
+
 ### Pendiente
+- Ubicación con la app cerrada o la pantalla apagada: requiere una app Android.
 - Conectar TomTom (falta la clave) para ver el tráfico dentro del mapa de N-ruta.
 Fases 2 a 8, según la tabla de arriba.
