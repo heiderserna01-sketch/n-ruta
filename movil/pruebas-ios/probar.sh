@@ -17,13 +17,17 @@ xcrun simctl privacy "$UDID" grant location co.nruta.app
 xcrun simctl location "$UDID" start --speed=10 6.2400,-75.5800 6.3000,-75.5200
 xcrun simctl launch "$UDID" co.nruta.app
 
+# El primer arranque en una Mac de GitHub es lento: se cuenta desde el primer envío (máximo 3 min).
+INICIO=$(ahora)
+for i in $(seq 1 90); do [ -s envios.log ] && break; sleep 2; done
+ARRANQUE=$(( ($(ahora) - INICIO) / 1000 ))
 T=$(ahora); sleep 60; FRENTE=$(envios "$T")
 xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null
 sleep 5; T=$(ahora); sleep 60; FONDO=$(envios "$T")
 touch fin; sleep 25; T=$(ahora); sleep 30; DESPUES=$(envios "$T")
 VIVA=$(xcrun simctl spawn "$UDID" launchctl list | grep -c co.nruta.app)
 
-RESUMEN="al frente (60 s): $FRENTE envíos; en segundo plano (60 s): $FONDO; después de terminar el turno: $DESPUES; app viva: $VIVA"
+RESUMEN="primer envío a los $ARRANQUE s; al frente (60 s): $FRENTE envíos; en segundo plano (60 s): $FONDO; después de terminar el turno: $DESPUES; app viva: $VIVA"
 echo "::notice title=Prueba en iPhone simulado::$RESUMEN"
 echo "primer envío: $(head -1 envios.log 2>/dev/null)"
 if [ "$FRENTE" -ge 3 ] && [ "$FONDO" -ge 3 ] && [ "$DESPUES" -eq 0 ] && [ "$VIVA" -ge 1 ]; then exit 0; fi
