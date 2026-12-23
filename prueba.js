@@ -116,6 +116,26 @@ assert.strictEqual(horas(10).abierto, false); // vencido
 assert.strictEqual(NR.estadoTurno({ ...abierto, fin: abierto.inicio }, t0).abierto, false);
 assert.strictEqual(NR.estadoTurno(null, t0).abierto, false);
 
+// Orden por cercanía encadenada: no se salta de una zona a otra y volver (caso 16 cerca de la 2 y la 5 lejos).
+{
+  const P = [[0, 0], [0, 10], [10, 0], [10, 1], [0, 11], [10, 2]]; // 0 = salida; dos grupos: arriba (1,4) y a la derecha (2,3,5)
+  const m = P.map((a) => P.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])));
+  const radial = [1, 2, 3, 5, 4].sort((x, y) => m[0][x] - m[0][y]); // el orden antiguo: solo por distancia a la salida
+  const cerca = NR.ordenCercania(m, 'cerca', false);
+  assert.deepStrictEqual([...cerca].sort(), [1, 2, 3, 4, 5]);
+  assert.ok(m[0][cerca[0]] <= Math.min(...[1, 2, 3, 4, 5].map((i) => m[0][i])) + 1e-9); // empieza por la más cercana
+  const costo = (o) => o.reduce((t, i, k) => t + m[k ? o[k - 1] : 0][i], 0);
+  assert.ok(costo(cerca) < costo(radial) - 1, `encadenada ${costo(cerca)} vs por distancia ${costo(radial)}`);
+  const grupo = (i) => (i === 1 || i === 4 ? 'a' : 'b');
+  assert.strictEqual(cerca.filter((i, k) => k && grupo(i) !== grupo(cerca[k - 1])).length, 1); // cambia de zona una sola vez
+  const lejos = NR.ordenCercania(m, 'lejos', false);
+  assert.deepStrictEqual([...lejos].sort(), [1, 2, 3, 4, 5]);
+  assert.ok(m[0][lejos[0]] >= Math.max(...[1, 2, 3, 4, 5].map((i) => m[0][i])) - 1e-9); // empieza por la más lejana
+  assert.strictEqual(lejos.filter((i, k) => k && grupo(i) !== grupo(lejos[k - 1])).length, 1);
+  assert.deepStrictEqual(NR.ordenCercania([[0, 1], [1, 0]], 'cerca', true), [1]);
+  assert.deepStrictEqual([...NR.ordenCercania(m, 'cerca', true)].sort(), [1, 2, 3, 4, 5]);
+}
+
 // Direcciones con "Sur" y de un municipio vecino (respuestas reales del buscador).
 assert.strictEqual(NR.cruce('Carrera 42 #37 Sur-60'), 'Carrera 42 con Calle 37 Sur');
 assert.ok(NR.coincide('Carrera 43 #38 Sur-35', 'Carrera 43 38 Sur 35, Zona Centro, Envigado'));

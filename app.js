@@ -179,7 +179,7 @@ async function ubicarEn(direccion) {
 }
 
 // fin: punto donde hay que terminar cuando no es el mismo de partida.
-async function matrizYOrden(salida, regresar, fin) {
+async function matrizYOrden(salida, regresar, fin, modo) {
   const puntos = fin ? [...salida, fin] : salida;
   const coords = puntos.map((p) => `${p.lng},${p.lat}`).join(';');
   let matriz;
@@ -192,7 +192,7 @@ async function matrizYOrden(salida, regresar, fin) {
     aproximada = true;
   }
   if (fin) matriz = NR.regresoA(matriz);
-  return { orden: NR.optimizar(matriz, regresar), aproximada };
+  return { orden: modo ? NR.ordenCercania(matriz, modo, regresar) : NR.optimizar(matriz, regresar), aproximada };
 }
 
 // Una parada sigue "por entregar" mientras no se entregue ni se deje como pendiente.
@@ -266,16 +266,12 @@ async function ordenar() {
     // Tras entregar, la ruta sigue desde la dirección de esa entrega.
     const origen = origenActual();
     const criterio = $('criterio').value;
-    if (criterio === 'cerca' || criterio === 'lejos') {
-      // Por cercanía al mensajero (línea recta), no encadenada.
-      const d = new Map(pendientes.map((p) => [p, NR.haversine(origen, p)]));
-      pendientes.sort((x, y) => (criterio === 'cerca' ? d.get(x) - d.get(y) : d.get(y) - d.get(x)));
-    } else {
-      const fin = ruta.regresar && origen !== ruta.inicio ? ruta.inicio : null;
-      const { orden, aproximada } = await matrizYOrden([origen, ...pendientes], ruta.regresar, fin);
-      pendientes = orden.map((i) => pendientes[i - 1]);
-      ruta.aproximada = aproximada;
-    }
+    // 'cerca' y 'lejos' empiezan por el extremo elegido y siguen encadenando por cercanía; 'optima' solo busca el recorrido más corto.
+    const modo = criterio === 'cerca' || criterio === 'lejos' ? criterio : null;
+    const fin = ruta.regresar && origen !== ruta.inicio ? ruta.inicio : null;
+    const { orden, aproximada } = await matrizYOrden([origen, ...pendientes], ruta.regresar, fin, modo);
+    pendientes = orden.map((i) => pendientes[i - 1]);
+    ruta.aproximada = aproximada;
   }
   ruta.paradas = [...entregadas, ...aparte, ...pendientes];
   await trazar();

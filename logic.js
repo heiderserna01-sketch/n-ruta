@@ -227,6 +227,25 @@
     return mejor;
   }
 
+  // Orden por cercanía encadenada: se empieza por la parada más cercana (o la más lejana) a la salida y se sigue
+  // siempre por las que quedan cerca de la anterior, sin ir y volver entre zonas. El resto se ordena por el
+  // recorrido más corto. Con 'lejos' se arranca en el extremo y se vuelve barriendo hacia la salida.
+  // m: matriz de costos, índice 0 = salida. Devuelve los índices 1..n.
+  function ordenCercania(m, modo, regresar) {
+    const n = m.length - 1;
+    if (n < 2) return Array.from({ length: n }, (_, i) => i + 1);
+    let primera = 1;
+    for (let i = 2; i <= n; i++) if (modo === 'lejos' ? m[0][i] > m[0][primera] : m[0][i] < m[0][primera]) primera = i;
+    const idx = [primera];
+    for (let i = 1; i <= n; i++) if (i !== primera) idx.push(i);
+    // Matriz desde la primera parada; la última columna es la salida, a la que 'lejos' tiende a volver.
+    const vuelve = regresar || modo === 'lejos';
+    const puntos = [...idx, 0];
+    const base = puntos.map((a) => puntos.map((b) => m[a][b]));
+    const orden = optimizar(vuelve ? regresoA(base) : base.slice(0, -1).map((fila) => fila.slice(0, -1)), vuelve);
+    return [primera, ...orden.map((k) => idx[k])];
+  }
+
   // El último punto de la matriz es donde hay que terminar: pasa a ser el costo de "regresar".
   function regresoA(m) {
     const n = m.length - 1;
@@ -418,7 +437,7 @@
       .replace(/\{(\w+)\}/g, (_, k) => valores[k]);
   }
 
-  const api = { horaBogota, desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { ordenCercania, horaBogota, desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);
