@@ -3,7 +3,7 @@
 
 const MiHistorial = (() => {
   const DIAS = 7;
-  const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 
   function listaEntregas(entregas) {
     if (!entregas.length) return crear('p', 'Todavía no tienes entregas en estos días.', 'nota');
@@ -13,7 +13,7 @@ const MiHistorial = (() => {
       const datos = crear('div');
       datos.append(crear('b', e.direccion));
       if (e.nota) datos.append(crear('div', e.nota, 'nota'));
-      li.append(crear('time', `${new Date(e.entregada_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(e.entregada_en)}`), datos);
+      li.append(crear('time', `${new Date(e.entregada_en).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' })} ${hora(e.entregada_en)}`), datos);
       ul.append(li);
     }
     return ul;

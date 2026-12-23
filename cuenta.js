@@ -53,7 +53,7 @@ const Ubicacion = (() => {
     if (!ultima) return;
     try {
       await pedir('POST', '/api/posicion', { ...ultima, ...avance() });
-      decir(`Ubicación activa. Último envío: ${new Date().toLocaleTimeString('es-CO')}`);
+      decir(`Ubicación activa. Último envío: ${new Date().toLocaleTimeString('es-CO', { timeZone: 'America/Bogota' })}`);
     } catch (e) {
       decir(`No se pudo enviar la ubicación: ${e.message}`);
     }
@@ -112,7 +112,7 @@ const Ubicacion = (() => {
       avisar(true);
       detenerWeb(estado.error
         || (estado.ultimoEnvio
-          ? `Ubicación activa. Último envío: ${new Date(estado.ultimoEnvio).toLocaleTimeString('es-CO')}`
+          ? `Ubicación activa. Último envío: ${new Date(estado.ultimoEnvio).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota' })}`
           : 'Buscando tu ubicación…'));
     } catch (e) {
       // Sin servidor o sin permiso: al menos se envía mientras la app esté en pantalla.
@@ -268,7 +268,7 @@ soloDelTipo('independiente');
 
 // Tema automático: claro de día y oscuro desde las 7 pm hasta las 6 am.
 // Si la persona lo cambia a mano, se respeta hasta que llegue el siguiente cambio (7 pm o 6 am).
-const periodoActual = () => { const h = new Date().getHours(); return h >= 19 || h < 6 ? 'noche' : 'dia'; };
+const periodoActual = () => { const h = NR.horaBogota(Date.now()); return h >= 19 || h < 6 ? 'noche' : 'dia'; };
 const temaDelPeriodo = () => (periodoActual() === 'noche' ? 'oscuro' : 'claro');
 const aplicarTema = (t) => {
   document.documentElement.dataset.tema = t;

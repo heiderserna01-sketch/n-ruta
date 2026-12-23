@@ -5,7 +5,7 @@
 const Turno = (() => {
   let datos = null; // { turno }
 
-  const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
   const diaColombia = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
   const abierto = () => NR.estadoTurno(datos?.turno, Date.now()).abierto;
 

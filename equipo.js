@@ -10,7 +10,7 @@ const Equipo = (() => {
 
   const turnoDe = (m) => NR.estadoTurno(m.turno, Date.now());
   const enLinea = (m) => turnoDe(m).abierto && m.actualizado && Date.now() - m.actualizado < SIN_SENAL;
-  const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 
   function senal(m) {
     if (!m.activo) return 'Desactivado';

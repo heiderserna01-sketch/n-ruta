@@ -22,7 +22,7 @@ const Tablero = (() => {
     f.setDate(f.getDate() - (dias - 1));
     return f;
   };
-  const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+  const hora = (t) => new Date(t).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
   const plural = (n) => `${n} ${n === 1 ? 'entrega' : 'entregas'}`;
 
   function indicador(valor, nombre, dibujo, comparacion) {
@@ -172,7 +172,7 @@ const Tablero = (() => {
 
   function porTiempo() {
     if (dias === 1) {
-      const horas = entregas.map((e) => new Date(e.entregada_en).getHours());
+      const horas = entregas.map((e) => NR.horaBogota(e.entregada_en));
       const inicio = Math.min(7, ...horas);
       const fin = Math.max(19, ...horas);
       return Array.from({ length: fin - inicio + 1 }, (_, i) => {
@@ -282,7 +282,7 @@ const Tablero = (() => {
         li.append(crear('time', hora(e.entregada_en)), datos);
         lista.append(li);
       }
-      const fecha = new Date(grupo[0].entregada_en).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+      const fecha = new Date(grupo[0].entregada_en).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
       return seccion(`${fecha} · ${plural(grupo.length)}`, lista);
     });
 

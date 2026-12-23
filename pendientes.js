@@ -32,7 +32,7 @@ const Pendientes = (() => {
     });
   }
 
-  const hora = (t) => new Date(t).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const hora = (t) => new Date(t).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 
   // Lista de pendientes; con "nombres" (id -> nombre) muestra de qué mensajero es cada uno.
   function lista(items, nombres) {

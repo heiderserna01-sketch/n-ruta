@@ -317,6 +317,7 @@
     return '';
   }
 
+  const horaBogota = (t) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'America/Bogota' }).format(new Date(t)));
   const diaDe = (t) => { const f = new Date(t); return f.getFullYear() * 10000 + (f.getMonth() + 1) * 100 + f.getDate(); };
   const HUECO = 90 * 60000; // más de 90 minutos sin entregar = otra salida a trabajar
 
@@ -337,7 +338,7 @@
     const porHora = Array(24).fill(0);
     for (const t of tiempos) {
       porDia.set(diaDe(t), (porDia.get(diaDe(t)) || 0) + 1);
-      porHora[new Date(t).getHours()]++;
+      porHora[horaBogota(t)]++;
     }
     let mejorDia = null;
     for (const [dia, valor] of porDia) if (!mejorDia || valor > mejorDia.valor) mejorDia = { dia, valor };
@@ -417,7 +418,7 @@
       .replace(/\{(\w+)\}/g, (_, k) => valores[k]);
   }
 
-  const api = { desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { horaBogota, desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);
