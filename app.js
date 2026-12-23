@@ -6,7 +6,7 @@ const MAXIMO = 80;
 const MI_UBICACION = 'Mi ubicación';
 let CLAVE = null;
 const $ = (id) => document.getElementById(id);
-const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones'];
+const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones', 'criterio'];
 
 // ruta = { inicio, paradas, regresar, metros, segundos, geometria, aproximada, fallidas, clave }
 let ruta = null;
@@ -185,10 +185,17 @@ async function ordenar() {
   if (pendientes.length > 1) {
     // Tras entregar, el mensajero está donde hizo la última entrega.
     const origen = entregadas[entregadas.length - 1] || ruta.inicio;
-    const fin = ruta.regresar && origen !== ruta.inicio ? ruta.inicio : null;
-    const { orden, aproximada } = await matrizYOrden([origen, ...pendientes], ruta.regresar, fin);
-    pendientes = orden.map((i) => pendientes[i - 1]);
-    ruta.aproximada = aproximada;
+    const criterio = $('criterio').value;
+    if (criterio === 'cerca' || criterio === 'lejos') {
+      // Por cercanía al mensajero (línea recta), no encadenada.
+      const d = new Map(pendientes.map((p) => [p, NR.haversine(origen, p)]));
+      pendientes.sort((x, y) => (criterio === 'cerca' ? d.get(x) - d.get(y) : d.get(y) - d.get(x)));
+    } else {
+      const fin = ruta.regresar && origen !== ruta.inicio ? ruta.inicio : null;
+      const { orden, aproximada } = await matrizYOrden([origen, ...pendientes], ruta.regresar, fin);
+      pendientes = orden.map((i) => pendientes[i - 1]);
+      ruta.aproximada = aproximada;
+    }
   }
   ruta.paradas = [...entregadas, ...pendientes];
   await trazar();
@@ -329,7 +336,13 @@ function pintar(encuadrar) {
       datos.append(crear('div', p.hallado, 'hallado'));
       if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
       const acciones = crear('div', '', 'acciones');
-      const alternar = () => { marcar(p, !p.entregada); pintar(false); };
+      const alternar = () => {
+        const entregando = !p.entregada;
+        marcar(p, entregando);
+        pintar(false);
+        // Al entregar, se ofrece de inmediato ir a la siguiente.
+        if (entregando && ruta.paradas.some((x) => !x.entregada)) Salida.abrir();
+      };
       const waze = enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`);
       const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
