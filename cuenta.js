@@ -158,6 +158,12 @@ const Ubicacion = (() => {
   return { empezar, detener, enSegundoPlano: () => enFondo };
 })();
 
+// Usuario con la sesión abierta (lo necesita el botón de cerrar sesión).
+const Sesion = (() => {
+  let actual = null;
+  return { guardar: (u) => { actual = u; }, usuario: () => actual };
+})();
+
 const ICONOS = { todas: 'equipo', progreso: 'tablero', tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
 const VISTAS = {
   tablero: { nombre: 'Dashboard', mostrar: () => Tablero.mostrar() },
@@ -180,7 +186,19 @@ function irA(vista) {
   VISTAS[vista].mostrar();
 }
 
+async function cerrarSesion() {
+  const usuario = Sesion.usuario();
+  if (usuario?.rol === 'mensajero') {
+    if (Turno.abierto()) return alert('Tienes un turno abierto. Marca la salida al cumplirlo o pide a tu empresa que lo cierre.');
+    Ubicacion.detener();
+    await pedir('DELETE', '/api/posicion').catch(() => {});
+  }
+  await pedir('POST', '/api/salir').catch(() => {});
+  location.reload();
+}
+
 function entrar(usuario) {
+  Sesion.guardar(usuario);
   $('acceso').hidden = true;
   const etiquetas = { admin: usuario.empresa, mensajero: `${usuario.empresa}${usuario.zona ? ` · Zona ${usuario.zona}` : ''}`, independiente: 'Independiente' };
   $('quien').textContent = `${usuario.nombre} · ${etiquetas[usuario.rol]}`;
@@ -194,16 +212,10 @@ function entrar(usuario) {
       b.dataset.vista = v;
       return b;
     }),
-    boton('Salir', async () => {
-      if (usuario.rol === 'mensajero') {
-        if (Turno.abierto()) return alert('Tienes un turno abierto. Marca la salida al cumplirlo o pide a tu empresa que lo cierre.');
-        Ubicacion.detener();
-        await pedir('DELETE', '/api/posicion').catch(() => {});
-      }
-      await pedir('POST', '/api/salir').catch(() => {});
-      location.reload();
-    }, 'salir'),
+    boton('Salir', cerrarSesion, 'salir'),
   );
+  $('cerrar-sesion').onclick = cerrarSesion;
+  $('cuenta-quien').textContent = $('quien').textContent;
   if (usuario.rol === 'mensajero') Turno.iniciar(usuario);
   if (usuario.rol !== 'admin') cargarRuta(usuario);
   if (usuario.rol === 'admin') { Equipo.iniciar(); Tablero.iniciar(); }

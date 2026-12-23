@@ -132,8 +132,8 @@
       <details class="tarjeta" id="editor" open>
         <summary>Direcciones de hoy</summary>
         <div class="fila">
-          <label>Ciudad
-            <input id="ciudad" placeholder="Ej: Medellín" autocomplete="off">
+          <label>Ciudad (opcional)
+            <input id="ciudad" placeholder="Vacío = todo el Valle de Aburrá" autocomplete="off">
           </label>
           <label>Vehículo
             <select id="vehiculo">
@@ -283,6 +283,11 @@
   </main>
 
   <main id="vista-cuenta" class="centrado" hidden>
+    <div class="tarjeta">
+      <h2>Mi cuenta</h2>
+      <p class="ayuda" id="cuenta-quien"></p>
+      <button type="button" id="cerrar-sesion" class="secundario"><svg class="icono" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
+    </div>
     <form id="form-clave" class="tarjeta">
       <h2>Cambiar contraseña</h2>
       <label>Actual <input name="actual" type="password" required autocomplete="current-password"></label>

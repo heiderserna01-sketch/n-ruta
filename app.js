@@ -47,26 +47,47 @@ async function pedirJson(url) {
   return datos;
 }
 
+// Ciudad con la que se busca la línea: la que ella misma nombra ("…, Bello") o, si no, la del formulario.
+let ciudadLinea = null;
+const ciudadDe = () => ciudadLinea || $('ciudad').value.trim();
+
 async function buscarTodas(consulta, extra) {
+  // Si la ciudad es del Valle de Aburrá, nada fuera del valle (Barbosa, Guarne, Rionegro…).
+  const soloValle = !ciudadDe() || NR.esDelValle(ciudadDe()); // sin ciudad: todo el Valle de Aburrá
+  const pedidas = Number({ maxLocations: '1', ...extra }.maxLocations);
   const q = new URLSearchParams({
-    SingleLine: consulta, f: 'json', maxLocations: '1', countryCode: 'COL', outFields: 'Addr_type,City', ...extra,
+    SingleLine: consulta, f: 'json', maxLocations: String(soloValle ? Math.max(5, pedidas) : pedidas),
+    countryCode: 'COL', outFields: 'Addr_type,City', ...extra,
   });
-  return ((await pedirJson(`${GEOCODER}?${q}`)).candidates || []).map((c) => ({
+  // Sin ciudad, las coincidencias más cercanas al centro de Medellín van primero.
+  if (soloValle && !extra?.location) q.set('location', '-75.5636,6.2518');
+  if (soloValle && !extra?.searchExtent) q.set('searchExtent', `${NR.VALLE.oeste},${NR.VALLE.sur},${NR.VALLE.este},${NR.VALLE.norte}`);
+  const todos = ((await pedirJson(`${GEOCODER}?${q}`)).candidates || []).map((c) => ({
     lat: c.location.y, lng: c.location.x, hallado: c.address,
     tipo: c.attributes.Addr_type, puntaje: c.score, municipio: c.attributes.City,
   }));
+  return (soloValle ? todos.filter(NR.dentroValle) : todos).slice(0, pedidas);
 }
 const buscar = async (consulta) => (await buscarTodas(consulta))[0] || null;
 
 // Unos 28 km alrededor de la ciudad: en un área metropolitana se reparte en varios municipios.
 const zonas = new Map();
 async function zonaDe(ciudad) {
+  if (!ciudad) {
+    const v = NR.VALLE;
+    return { location: '-75.5636,6.2518', searchExtent: `${v.oeste},${v.sur},${v.este},${v.norte}`, maxLocations: '6' };
+  }
   if (!zonas.has(ciudad)) {
     const centro = await buscar(ciudad);
     if (!centro) return null;
     const { lat, lng } = centro;
+    let extent = [lng - 0.25, lat - 0.25, lng + 0.25, lat + 0.25];
+    if (NR.esDelValle(ciudad)) {
+      const v = NR.VALLE; // sin pasar de los límites del valle
+      extent = [Math.max(extent[0], v.oeste), Math.max(extent[1], v.sur), Math.min(extent[2], v.este), Math.min(extent[3], v.norte)];
+    }
     zonas.set(ciudad, {
-      location: `${lng},${lat}`, searchExtent: `${lng - 0.25},${lat - 0.25},${lng + 0.25},${lat + 0.25}`, maxLocations: '6',
+      location: `${lng},${lat}`, searchExtent: extent.join(','), maxLocations: '6',
     });
   }
   return zonas.get(ciudad);
@@ -75,11 +96,11 @@ async function zonaDe(ciudad) {
 // Busca por nombre de sitio (centro comercial, clínica, tienda, parque…) dentro de la zona de la ciudad.
 const TIPOS_LUGAR = ['POI', 'PointAddress', 'StreetAddress', 'Subaddress'];
 async function buscarLugar(nombre, ciudad) {
-  const zona = ciudad && await zonaDe(ciudad);
+  const zona = await zonaDe(ciudad);
   if (!zona) return null;
   const [oeste, sur, este, norte] = zona.searchExtent.split(',').map(Number);
   const dentro = (r) => r.lng >= oeste && r.lng <= este && r.lat >= sur && r.lat <= norte;
-  const todos = [...await buscarTodas(`${nombre}, ${ciudad}`, zona), ...await buscarTodas(nombre, zona)];
+  const todos = [...await buscarTodas(ciudad ? `${nombre}, ${ciudad}` : nombre, zona), ...await buscarTodas(nombre, zona)];
   const r = todos.filter((c) => TIPOS_LUGAR.includes(c.tipo) && c.puntaje >= 70 && dentro(c) && NR.nombreCoincide(nombre, c.hallado, c.puntaje)).sort((a, b) => b.puntaje - a.puntaje)[0];
   return r ? { ...r, dudosa: r.puntaje < 90 } : null;
 }
@@ -89,7 +110,7 @@ async function buscarLugar(nombre, ciudad) {
 async function ubicarConLugar({ direccion, lugar }) {
   const base = await ubicar(direccion);
   if (!base) {
-    const solo = await buscarLugar(lugar, $('ciudad').value.trim()).catch(() => null);
+    const solo = await buscarLugar(lugar, ciudadDe()).catch(() => null);
     return solo ? { ...solo, dudosa: true } : null;
   }
   const radio = base.dudosa ? 1200 : 700;
@@ -100,8 +121,8 @@ async function ubicarConLugar({ direccion, lugar }) {
     .sort((a, b) => b.puntaje - a.puntaje)[0];
   if (!cerca) {
     // La dirección quedó aproximada: si el nombre aparece en la ciudad, es mejor pista que una esquina.
-    const solo = base.dudosa ? await buscarLugar(lugar, $('ciudad').value.trim()).catch(() => null) : null;
-    const ciudad = NR.sinTildes($('ciudad').value.trim());
+    const solo = base.dudosa ? await buscarLugar(lugar, ciudadDe()).catch(() => null) : null;
+    const ciudad = NR.sinTildes(ciudadDe());
     const fueraDeCiudad = ciudad && !NR.sinTildes(base.hallado).includes(ciudad);
     return solo && (fueraDeCiudad || NR.haversine(base, solo) <= 3000) ? { ...solo, dudosa: true } : base;
   }
@@ -109,12 +130,22 @@ async function ubicarConLugar({ direccion, lugar }) {
 }
 
 async function ubicar(direccion) {
+  const previa = ciudadLinea;
+  ciudadLinea = NR.municipioEn(direccion) || previa;
+  try {
+    return await ubicarEn(direccion);
+  } finally {
+    ciudadLinea = previa;
+  }
+}
+
+async function ubicarEn(direccion) {
   const mixta = NR.separarLugar(direccion);
   if (mixta) return ubicarConLugar(mixta);
   const directas = NR.coordenadas(direccion);
   if (directas) return { ...directas, hallado: 'Coordenadas', dudosa: false };
 
-  const ciudad = $('ciudad').value.trim();
+  const ciudad = ciudadDe();
   const conCiudad = (d) => (ciudad ? `${d}, ${ciudad}` : d);
   const enCiudad = (r) => !ciudad || NR.sinTildes(r.hallado).includes(NR.sinTildes(ciudad));
 
@@ -128,7 +159,7 @@ async function ubicar(direccion) {
   const enDirecta = NR.elegir(directa ? [directa] : [], direccion, ciudad);
   if (enDirecta && !enDirecta.dudosa) return enDirecta;
 
-  const zona = ciudad && await zonaDe(ciudad);
+  const zona = await zonaDe(ciudad);
   const vecina = zona && NR.elegir(await buscarTodas(direccion, zona), direccion, ciudad);
   if (vecina || enDirecta) return vecina || enDirecta;
 
@@ -195,9 +226,6 @@ async function crearRuta() {
   const lineas = NR.separarDirecciones($('direcciones').value);
   if (!lineas.length) return estado('Escribe al menos una dirección.', true);
   if (lineas.length > MAXIMO) return estado(`Máximo ${MAXIMO} direcciones por ruta y escribiste ${lineas.length}. Divídelas en dos rutas.`, true);
-  if (!$('ciudad').value.trim() && lineas.some((l) => !NR.coordenadas(l))) {
-    return estado('Escribe la ciudad para ubicar bien las direcciones.', true);
-  }
 
   const paradas = [];
   const fallidas = [];
@@ -226,7 +254,7 @@ async function crearRuta() {
     inicio = { ...punto, texto: partida };
   }
   if (!inicio && paradas.length) inicio = { ...paradas.shift() };
-  if (!inicio) return estado('No pude ubicar ninguna dirección. Revisa la ciudad y la conexión.', true);
+  if (!inicio) return estado('No pude ubicar ninguna dirección. Revisa las direcciones y la conexión.', true);
 
   ruta = { inicio, paradas, regresar: $('regresar').checked, fallidas, aproximada: false, clave: crypto.randomUUID?.() || null };
   await ordenar();

@@ -31,7 +31,17 @@
       /(?<![a-záéíóúñ])(?:calle|cll?|cle|carrera|cra|cr|kra?|k|diagonal|dg|diag|transversal|tv|tr|trans|avenida|av|circular|autopista)\.?\s+[a-záéíóúñ ]*?\d*\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?\s*(?:#|n[°º]\.?|no\.?)?\s*\d+\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?\s*[-–]\s*\d+[a-z]?(?![a-záéíóúñ\d])/i
     );
     if (!m) return null;
-    const lugar = (linea.slice(0, m.index) + ' ' + linea.slice(m.index + m[0].length)).replace(/[,;()\-–·]+/g, ' ').replace(/\s+/g, ' ').trim();
+    let lugar = (linea.slice(0, m.index) + ' ' + linea.slice(m.index + m[0].length)).replace(/[,;()\-–·]+/g, ' ');
+    // El nombre de un municipio indica dónde buscar, no es el nombre del sitio.
+    const plano = sinTildes(lugar);
+    if (plano.length === lugar.length) {
+      for (const nombre of [...Object.keys(NOMBRES_MUNICIPIOS), 'antioquia']) {
+        for (const m2 of plano.matchAll(new RegExp('(?<![a-z])' + nombre + '(?![a-z])', 'g'))) {
+          lugar = lugar.slice(0, m2.index) + ' '.repeat(nombre.length) + lugar.slice(m2.index + nombre.length);
+        }
+      }
+    }
+    lugar = lugar.replace(/\s+/g, ' ').trim();
     return lugar.length >= 3 ? { direccion: m[0].trim(), lugar } : null;
   }
 
@@ -45,6 +55,33 @@
     const aciertos = pedidas.filter((p) => halladas.includes(p)).length;
     return aciertos * 2 > pedidas.length || puntaje >= 95;
   }
+
+  // ---------- Valle de Aburrá (de Caldas a Girardota; no incluye Barbosa ni el oriente) ----------
+  const MUNICIPIOS_VALLE = ['medellin', 'bello', 'itagui', 'envigado', 'sabaneta', 'la estrella', 'caldas', 'copacabana', 'girardota'];
+  // Rectángulo para limitar la búsqueda: oeste, sur, este, norte.
+  const VALLE = { oeste: -75.74, sur: 6.05, este: -75.38, norte: 6.44 };
+  const esDelValle = (ciudad) => {
+    const t = sinTildes(ciudad || '');
+    return MUNICIPIOS_VALLE.some((m) => new RegExp('(?<![a-z])' + m + '(?![a-z])').test(t));
+  };
+  // Municipio nombrado dentro de la línea ("Calle 10 # 43-31, Bello"); null si no hay. Gana el último que aparezca.
+  const NOMBRES_MUNICIPIOS = {
+    medellin: 'Medellín', bello: 'Bello', itagui: 'Itagüí', envigado: 'Envigado', sabaneta: 'Sabaneta',
+    'la estrella': 'La Estrella', caldas: 'Caldas', copacabana: 'Copacabana', girardota: 'Girardota', barbosa: 'Barbosa',
+  };
+  function municipioEn(linea) {
+    const t = sinTildes(linea);
+    let mejor = null;
+    for (const [clave, nombre] of Object.entries(NOMBRES_MUNICIPIOS)) {
+      for (const m of t.matchAll(new RegExp('(?<![a-z])' + clave + '(?![a-z])', 'g'))) {
+        if (!mejor || m.index > mejor.pos) mejor = { pos: m.index, nombre };
+      }
+    }
+    return mejor && mejor.nombre;
+  }
+
+  // Al norte de Bello el valle se ensancha hacia Girardota; más al sur el borde oriental está cerca de -75.47.
+  const dentroValle = (p) => p.lat >= VALLE.sur && p.lat <= VALLE.norte && p.lng >= VALLE.oeste && p.lng <= (p.lat >= 6.33 ? VALLE.este : -75.47);
 
   // Números de la nomenclatura: "Cra 70B # 44-08" -> ['70b', '44', '8']
   function numeros(direccion) {
@@ -380,7 +417,7 @@
       .replace(/\{(\w+)\}/g, (_, k) => valores[k]);
   }
 
-  const api = { desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

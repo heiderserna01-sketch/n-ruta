@@ -200,3 +200,27 @@ assert.strictEqual(NR.nombreCoincide('Éxito Laureles', 'Laureles', 76), false);
 assert.strictEqual(NR.nombreCoincide('Unicentro', 'Med Unicentro', 70), true);
 assert.strictEqual(NR.nombreCoincide('Panadería Don Pan', 'Panadería', 84), false);
 assert.strictEqual(NR.nombreCoincide('Droguería La Rebaja Laureles', 'Droguería La Rebaja', 85), true);
+
+// Valle de Aburrá: de Caldas a Girardota.
+assert.strictEqual(NR.esDelValle('Medellín'), true);
+assert.strictEqual(NR.esDelValle('La Estrella, Antioquia'), true);
+assert.strictEqual(NR.esDelValle('Girardota'), true);
+assert.strictEqual(NR.esDelValle('Barbosa'), false);
+assert.strictEqual(NR.esDelValle('Bogotá'), false);
+assert.strictEqual(NR.dentroValle({ lat: 6.2518, lng: -75.5636 }), true); // Medellín
+assert.strictEqual(NR.dentroValle({ lat: 6.0917, lng: -75.6360 }), true); // Caldas
+assert.strictEqual(NR.dentroValle({ lat: 6.3770, lng: -75.4460 }), true); // Girardota
+assert.strictEqual(NR.dentroValle({ lat: 6.4375, lng: -75.3310 }), false); // Barbosa
+assert.strictEqual(NR.dentroValle({ lat: 6.2770, lng: -75.4410 }), false); // Guarne
+assert.strictEqual(NR.dentroValle({ lat: 6.1510, lng: -75.4100 }), false); // Rionegro
+
+// Municipio nombrado en la línea.
+assert.strictEqual(NR.municipioEn('Calle 50 # 50-50, Bello'), 'Bello');
+assert.strictEqual(NR.municipioEn('Cra 43A # 1-50 Medellin'), 'Medellín');
+assert.strictEqual(NR.municipioEn('Calle 30 # 40-10 Itagüí'), 'Itagüí');
+assert.strictEqual(NR.municipioEn('Carrera 50 # 130 Sur-20 La Estrella'), 'La Estrella');
+assert.strictEqual(NR.municipioEn('Calle 10 # 43E-31'), null);
+assert.strictEqual(NR.municipioEn('Hospital San Rafael Girardota'), 'Girardota');
+assert.strictEqual(NR.separarLugar('Calle 30 # 40-10 Itagüí'), null);
+assert.strictEqual(NR.separarLugar('Carrera 43 # 36 Sur-20 Envigado, Antioquia'), null);
+assert.deepStrictEqual(NR.separarLugar('Calle 33 # 74-20 Unicentro Medellín'), { direccion: 'Calle 33 # 74-20', lugar: 'Unicentro' });
