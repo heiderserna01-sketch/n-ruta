@@ -145,6 +145,23 @@ async function pedir(metodo, url, datos = {}) {
       if (error && error.code !== '23505') throw fallo(error);
       return;
     }
+    case 'GET pendientes': {
+      const todas = [];
+      for (let desde = 0; ; desde += 1000) {
+        const pagina = await resultado(sb.from('pendientes').select('*').gte('creada_en', datos.desde)
+          .order('creada_en', { ascending: false }).order('id').range(desde, desde + 999));
+        todas.push(...pagina);
+        if (pagina.length < 1000) return todas;
+      }
+    }
+    case 'POST pendientes': {
+      const yo = await miPerfil();
+      const { error } = await sb.from('pendientes').insert({ ...datos, empresa_id: yo.empresa_id });
+      if (error && error.code !== '23505') throw fallo(error); // ya estaba registrado
+      return;
+    }
+    case 'DELETE pendientes :id':
+      return resultado(sb.from('pendientes').delete().eq('clave', id));
     case 'POST rutas': {
       const { error } = await sb.from('rutas').insert(datos);
       if (error && error.code !== '23505') throw fallo(error); // ya estaba registrada

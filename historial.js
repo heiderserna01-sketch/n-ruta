@@ -35,6 +35,8 @@ const Historial = (() => {
         try {
           if (tipo === 'alta') await pedir('POST', '/api/entregas', datos);
           else if (tipo === 'ruta') await pedir('POST', '/api/rutas', datos);
+          else if (tipo === 'pendiente') await pedir('POST', '/api/pendientes', datos);
+          else if (tipo === 'sin-pendiente') await pedir('DELETE', `/api/pendientes/${datos.clave}`);
           else await pedir('DELETE', `/api/entregas/${datos.clave}`);
         } catch (e) {
           if (!definitivo(e)) break; // sin señal: se reintenta más tarde
@@ -63,6 +65,25 @@ const Historial = (() => {
     enviar();
   }
 
+  // Un pedido que no se pudo entregar: queda en el historial con su motivo (y lo ve la empresa).
+  function registrarPendiente(parada) {
+    if (!usuario) return;
+    parada.clave ||= crypto.randomUUID();
+    escribir([...leer(), { tipo: 'pendiente', datos: {
+      clave: parada.clave, direccion: parada.texto.slice(0, 300), nota: (parada.nota || '').slice(0, 500),
+      motivo: (parada.motivo || 'Sin motivo').slice(0, 300), lat: parada.lat, lng: parada.lng,
+      creada_en: new Date().toISOString(),
+      ruta_clave: usuario.rol === 'independiente' ? ruta?.clave || null : null,
+    } }]);
+    enviar();
+  }
+
+  function deshacerPendiente(parada) {
+    if (!usuario || !parada.clave) return;
+    escribir([...leer(), { tipo: 'sin-pendiente', datos: { clave: parada.clave } }]);
+    enviar();
+  }
+
   // Solo el independiente: cuántas paradas planeó, para saber cuántas cumplió.
   function registrarRuta(r) {
     if (usuario?.rol !== 'independiente' || !r?.clave || !r.paradas.length) return;
@@ -81,5 +102,5 @@ const Historial = (() => {
     setInterval(enviar, 30000);
   }
 
-  return { iniciar, registrar, registrarRuta };
+  return { iniciar, registrar, registrarRuta, registrarPendiente, deshacerPendiente };
 })();

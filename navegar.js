@@ -19,7 +19,7 @@ const Navegacion = (() => {
   const dicho = new Set();
 
   const activa = () => !$('navegacion').hidden;
-  const pendientes = () => (ruta?.paradas || []).filter((p) => !p.entregada);
+  const pendientes = () => (ruta?.paradas || []).filter(sinResolver);
   const distancia = (m) => (m < 1000 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 
   function decir(texto) {
@@ -223,21 +223,36 @@ const Navegacion = (() => {
     $('navegacion').hidden = true;
   }
 
-  function entregar() {
-    marcar(parada, true);
+  // Pasa a la siguiente parada por resolver; si no queda ninguna, termina la guía.
+  function seguir() {
     pintar(false);
     trazar().then(() => pintar(false));
     const siguiente = pendientes()[0];
     if (!siguiente) {
+      const sin = ruta.paradas.filter((p) => p.pendiente && !p.entregada).length;
       decir('Terminaste todas las entregas');
       salir();
-      return estado('¡Terminaste todas las entregas!');
+      return estado(sin ? `Terminaste. Quedaron ${sin} ${sin === 1 ? 'pedido pendiente' : 'pedidos pendientes'}.` : '¡Terminaste todas las entregas!');
     }
     parada = siguiente;
     mostrarParada();
   }
 
+  function entregar() {
+    marcar(parada, true);
+    seguir();
+  }
+
+  async function dejarPendiente() {
+    const actual = parada;
+    const motivo = await Pendientes.preguntar(actual.texto);
+    if (!motivo || parada !== actual) return;
+    marcarPendiente(actual, motivo);
+    seguir();
+  }
+
   $('nav-entregar').onclick = entregar;
+  $('nav-pendiente').onclick = dejarPendiente;
   $('nav-salir').onclick = salir;
   $('nav-saltar').onclick = () => {
     const lista = pendientes();

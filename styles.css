@@ -17,6 +17,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; } /* como app en el iPhone: sin rebote ni destello al tocar */
 body { margin: 0; display: flex; flex-direction: column; height: 100dvh; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 15px; background: var(--fondo); color: var(--texto); }
 .icono { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -101,6 +103,10 @@ fieldset.opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; ma
   .dos-columnas .leaflet-left { left: calc(clamp(360px, 32vw, 440px) + 16px); }
 }
 .asa { display: none; }
+.mapa-tam { display: none; }
+.mapa-botones { position: absolute; top: 12px; right: 12px; z-index: 20; display: flex; gap: 6px; }
+.mapa-centrar { width: auto; min-height: 38px; margin: 0; padding: 7px 12px; gap: 6px; display: flex; align-items: center; font-size: .8rem; font-weight: 700; border-radius: 20px; background: var(--superficie); color: var(--texto); box-shadow: var(--sombra); }
+.mapa-centrar .icono { width: 16px; height: 16px; }
 :root[data-tema='oscuro'] .leaflet-tile-pane { filter: invert(1) grayscale(1) brightness(.85) contrast(.95) sepia(1) hue-rotate(172deg) saturate(2.4); }
 :root[data-tema='oscuro'] .leaflet-container { background: #0a1628; }
 .trazo { filter: drop-shadow(0 0 5px #1ec8f0cc); }
@@ -159,11 +165,14 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
   .formularios { padding: 14px; overflow: visible; }
   .formularios > form { padding: 18px; }
 
-  .panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; height: 44%; padding: 0 12px 12px; background: var(--fondo); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px #0003; transition: height .25s; }
-  .panel[data-alto='bajo'] { height: 16%; }
-  .panel[data-alto='alto'] { height: 88%; }
-  .asa { display: block; position: sticky; top: 0; z-index: 5; width: 100%; height: 30px; margin: 0; padding: 0; border-radius: 0; background: var(--fondo); touch-action: none; }
-  .asa::before { content: ''; width: 44px; height: 5px; border-radius: 5px; background: var(--borde); }
+  /* El mapa es solo para mirar la ruta (la guía abre el suyo): una franja arriba y el formulario ocupa el resto. */
+  .dos-columnas { display: flex; flex-direction: column; }
+  .mapa { position: relative !important; inset: auto; order: -1; flex: 0 0 22vh; min-height: 130px; max-height: 220px; border-bottom: 1px solid var(--borde); transition: flex-basis .25s; }
+  .dos-columnas.mapa-grande .mapa { flex-basis: 60vh; max-height: none; }
+  .panel { position: static; flex: 1 1 auto; min-height: 0; padding: 12px; background: var(--fondo); }
+  .asa { display: none; }
+  .mapa-botones { top: 8px; right: 8px; }
+  .mapa-tam { display: flex; width: auto; min-height: 38px; margin: 0; padding: 7px 12px; gap: 6px; align-items: center; font-size: .8rem; font-weight: 700; border-radius: 20px; background: var(--superficie); color: var(--texto); box-shadow: var(--sombra); }
   .leaflet-control-attribution { font-size: 9px; }
   .leaflet-control-zoom { display: none; }
 }
@@ -317,3 +326,13 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 .horario button { width: auto; margin: 0; padding: 9px 12px; font-size: .8rem; }
 .lista .marcar-turno { padding: 9px 12px; font-size: .85rem; }
 #navegar .iniciar { min-height: 54px; font-size: 1.05rem; background: var(--bien); color: #fff; }
+
+/* Pendientes: pedidos que no se pudieron entregar */
+#lista li.pendiente .numero { background: var(--aviso); color: #fff; }
+#lista li.pendiente .datos > b { color: var(--aviso); }
+.pin.pendiente { background: #dc2626; box-shadow: 0 0 0 4px #dc262640, 0 0 16px #dc2626aa; }
+.pendiente-item time { color: var(--aviso); }
+.dialogo-pendiente { width: min(380px, calc(100% - 28px)); padding: 18px; border: 1px solid var(--borde); border-radius: 18px; background: var(--superficie); color: var(--texto); box-shadow: var(--sombra); }
+.dialogo-pendiente::backdrop { background: #0008; }
+.dialogo-pendiente h3 { margin: 0 0 4px; }
+.dialogo-pendiente button, .dialogo-pendiente input { margin: 6px 0 0; }

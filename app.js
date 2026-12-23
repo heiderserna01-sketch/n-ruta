@@ -194,6 +194,9 @@ async function matrizYOrden(salida, regresar, fin) {
   return { orden: NR.optimizar(matriz, regresar), aproximada };
 }
 
+// Una parada sigue "por entregar" mientras no se entregue ni se deje como pendiente.
+const sinResolver = (p) => !p.entregada && !p.pendiente;
+
 // Desde dónde sigue la ruta: la dirección de la última entrega hecha; si no hay ninguna, la salida.
 function origenActual() {
   const hechas = ruta.paradas.filter((p) => p.entregada).sort((a, b) => (a.entregadaEn || 0) - (b.entregadaEn || 0));
@@ -203,7 +206,7 @@ function origenActual() {
 // Trazado real por las calles; si el servicio falla, líneas rectas sin tiempos.
 async function trazar() {
   // Se traza desde la última entrega hecha (o la salida, si aún no hay) y solo con lo pendiente.
-  const pendientes = ruta.paradas.filter((p) => !p.entregada);
+  const pendientes = ruta.paradas.filter(sinResolver);
   const puntos = [origenActual(), ...pendientes];
   if (ruta.regresar) puntos.push(ruta.inicio);
   ruta.geometria = puntos.map((p) => [p.lat, p.lng]);
@@ -264,7 +267,8 @@ async function crearRuta() {
 async function ordenar() {
   estado('Calculando el mejor orden…');
   const entregadas = ruta.paradas.filter((p) => p.entregada).sort((a, b) => (a.entregadaEn || 0) - (b.entregadaEn || 0));
-  let pendientes = ruta.paradas.filter((p) => !p.entregada);
+  const aparte = ruta.paradas.filter((p) => p.pendiente && !p.entregada); // las que no se pudieron entregar
+  let pendientes = ruta.paradas.filter(sinResolver);
   ruta.aproximada = false;
   if (pendientes.length > 1) {
     // Tras entregar, la ruta sigue desde la dirección de esa entrega.
@@ -281,7 +285,7 @@ async function ordenar() {
       ruta.aproximada = aproximada;
     }
   }
-  ruta.paradas = [...entregadas, ...pendientes];
+  ruta.paradas = [...entregadas, ...aparte, ...pendientes];
   await trazar();
   $('editor').open = ruta.fallidas.length > 0;
   pintar(true);
@@ -332,7 +336,7 @@ function encuadrarEn(m, limites, opciones) {
   m.fitBounds(limites, {
     ...opciones,
     paddingTopLeft: [movil ? 30 : panel.offsetWidth + 50, 40],
-    paddingBottomRight: [30, (movil ? panel.offsetHeight : 0) + 20],
+    paddingBottomRight: [30, 20], // en el celular el mapa va arriba, sin nada encima
   });
 }
 
@@ -354,10 +358,32 @@ function marcador(punto, etiqueta, clase) {
 }
 
 function marcar(parada, entregada) {
+  // Si estaba como pendiente y por fin se entrega, deja de ser pendiente en el historial.
+  if (entregada && parada.pendiente) quitarPendiente(parada);
   parada.entregada = entregada;
   parada.entregadaEn = entregada ? Date.now() : null;
   Historial.registrar(parada);
-  if (entregada) Animo.entrega();
+  if (entregada) {
+    // Campana en cada entrega; melodía larga cuando ya no queda ninguna por resolver.
+    if (!ruta.paradas.some(sinResolver)) Sonido.final(); else Sonido.entrega();
+    Animo.entrega();
+  }
+}
+
+// El pedido no se pudo entregar: queda como pendiente con su motivo, en el historial del mensajero y de su empresa.
+function marcarPendiente(parada, motivo) {
+  parada.pendiente = true;
+  parada.motivo = motivo;
+  parada.pendienteEn = Date.now();
+  Historial.registrarPendiente(parada);
+  if (!ruta.paradas.some(sinResolver)) Sonido.final(); else Sonido.pendiente();
+}
+
+function quitarPendiente(parada) {
+  parada.pendiente = false;
+  parada.motivo = '';
+  parada.pendienteEn = null;
+  Historial.deshacerPendiente(parada);
 }
 
 function mover(i, salto) {
@@ -374,8 +400,9 @@ function pintar(encuadrar) {
   if (mapa) capa.clearLayers();
   if (!ruta) return;
 
-  const pendientes = ruta.paradas.filter((p) => !p.entregada);
+  const pendientes = ruta.paradas.filter(sinResolver);
   const hechas = ruta.paradas.length - pendientes.length;
+  const sinEntregar = ruta.paradas.filter((p) => p.pendiente && !p.entregada).length;
   const dato = (valor, nombre) => {
     const d = crear('div', '', 'dato');
     d.append(crear('b', valor), crear('span', nombre));
@@ -393,6 +420,7 @@ function pintar(encuadrar) {
   );
   $('resumen').replaceChildren(cifras, barra);
   if (ruta.aproximada) $('resumen').append(crear('div', 'Distancia estimada en línea recta', 'nota'));
+  if (sinEntregar) $('resumen').append(crear('div', `${sinEntregar} ${sinEntregar === 1 ? 'pedido quedó pendiente' : 'pedidos quedaron pendientes'}`, 'aviso'));
 
   const porTramo = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 4 : 10;
   const destinos = ruta.regresar && pendientes.length ? [...pendientes, ruta.inicio] : pendientes;
@@ -412,12 +440,13 @@ function pintar(encuadrar) {
   $('lista').replaceChildren(
     ...ruta.paradas.map((p, i) => {
       const esSiguiente = p === siguiente;
-      const li = crear('li', '', p.entregada ? 'entregada' : esSiguiente ? 'siguiente' : '');
+      const li = crear('li', '', p.entregada ? 'entregada' : p.pendiente ? 'pendiente' : esSiguiente ? 'siguiente' : '');
       const datos = crear('div', '', 'datos');
       if (esSiguiente) datos.append(crear('small', 'Siguiente entrega'));
       datos.append(crear('b', p.texto));
       if (p.nota) datos.append(crear('div', p.nota, 'nota'));
       datos.append(crear('div', p.hallado, 'hallado'));
+      if (p.pendiente && !p.entregada) datos.append(crear('div', `Pendiente: ${p.motivo}`, 'aviso'));
       if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
       const acciones = crear('div', '', 'acciones');
       const alternar = async () => {
@@ -427,13 +456,30 @@ function pintar(encuadrar) {
         await trazar();
         pintar(false);
         // Al entregar, se ofrece de inmediato ir a la siguiente.
-        if (entregando && ruta.paradas.some((x) => !x.entregada)) Salida.abrir();
+        if (entregando && ruta.paradas.some(sinResolver)) Salida.abrir();
+      };
+      const dejarPendiente = async () => {
+        const motivo = await Pendientes.preguntar(p.texto);
+        if (!motivo) return;
+        marcarPendiente(p, motivo);
+        pintar(false);
+        await trazar();
+        pintar(false);
+        if (ruta.paradas.some(sinResolver)) Salida.abrir(); // sigue con la siguiente
+      };
+      const reintentar = async () => {
+        quitarPendiente(p);
+        pintar(false);
+        await trazar();
+        pintar(false);
       };
       const waze = enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`);
       const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
         p.entregada ? boton('Deshacer', alternar, 'deshacer') : boton('Entregada', alternar, 'check', 'entregar'),
-        ...(p.entregada ? [] : [boton('Guiar', () => Salida.abrir(p), 'navegar')]),
+        ...(p.entregada ? [] : p.pendiente
+          ? [boton('Reintentar', reintentar, 'actualizar')]
+          : [boton('Pendiente', dejarPendiente, 'aviso', 'dejar-pendiente'), boton('Guiar', () => Salida.abrir(p), 'navegar')]),
         waze,
         maps,
         boton('', () => mover(i, -1), 'subir', 'orden', 'Subir'),
@@ -448,10 +494,18 @@ function pintar(encuadrar) {
   if (!mapa) return;
   marcador(ruta.inicio, 'S', 'inicio');
   ruta.paradas.forEach((p, i) =>
-    marcador(p, String(i + 1), p.entregada ? 'entregada' : p.dudosa ? 'dudosa' : ''));
+    marcador(p, String(i + 1), p.entregada ? 'entregada' : p.pendiente ? 'pendiente' : p.dudosa ? 'dudosa' : ''));
   lineaRuta = L.polyline(ruta.geometria, { color: '#1ec8f0', weight: 5, opacity: 0.95, className: 'trazo' }).addTo(capa);
   if (encuadrar) encuadrarEn(mapa, lineaRuta.getBounds(), { maxZoom: 16 });
 }
+
+// Vista global: toda la ruta (salida, paradas y trazado) dentro del mapa.
+function centrarRuta() {
+  if (!mapa || !ruta) return;
+  const puntos = [ruta.inicio, ...ruta.paradas, ...(ruta.geometria || []).map(([lat, lng]) => ({ lat, lng }))];
+  encuadrarEn(mapa, L.latLngBounds(puntos.map((p) => [p.lat, p.lng])), { maxZoom: 16 });
+}
+$('centrar-mapa').onclick = centrarRuta;
 
 async function ocupado(tarea) {
   $('calcular').disabled = $('reoptimizar').disabled = true;

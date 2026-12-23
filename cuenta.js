@@ -164,7 +164,7 @@ const Sesion = (() => {
   return { guardar: (u) => { actual = u; }, usuario: () => actual };
 })();
 
-const ICONOS = { todas: 'equipo', progreso: 'tablero', tablero: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
+const ICONOS = { todas: 'equipo', progreso: 'tablero', tablero: 'tablero', historial: 'tablero', ruta: 'ruta', equipo: 'equipo', contratos: 'contrato', cuenta: 'cuenta' };
 const VISTAS = {
   tablero: { nombre: 'Dashboard', mostrar: () => Tablero.mostrar() },
   ruta: { nombre: 'Mi ruta', mostrar: () => mapa?.invalidateSize() },
@@ -172,12 +172,13 @@ const VISTAS = {
   todas: { nombre: 'Plataforma', mostrar: () => Plataforma.mostrar() },
   equipo: { nombre: 'Mensajeros', mostrar: () => Equipo.mostrar() },
   contratos: { nombre: 'Contratos', mostrar: () => Contratos.mostrar() },
+  historial: { nombre: 'Historial', mostrar: () => MiHistorial.mostrar() },
   cuenta: { nombre: 'Cuenta', mostrar: () => {} },
 };
 const MENU = {
   admin: ['tablero', 'equipo', 'contratos', 'cuenta'],
   independiente: ['ruta', 'progreso', 'contratos', 'cuenta'],
-  mensajero: ['ruta', 'cuenta'],
+  mensajero: ['ruta', 'historial', 'cuenta'],
 };
 
 function irA(vista) {
@@ -294,6 +295,16 @@ const revisarPeriodo = () => {
 };
 setInterval(revisarPeriodo, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarPeriodo(); });
+
+// En celular el mapa es una franja pequeña; este botón lo agranda para mirar la ruta y lo vuelve a reducir.
+for (const b of document.querySelectorAll('.mapa-tam')) {
+  b.onclick = () => {
+    const grande = b.closest('.dos-columnas').classList.toggle('mapa-grande');
+    b.textContent = grande ? 'Reducir mapa' : 'Agrandar mapa';
+    b.setAttribute('aria-expanded', String(grande));
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 300); // Leaflet reajusta el mapa a su nuevo tamaño
+  };
+}
 
 // En celular el panel se agranda o reduce tocando o arrastrando su borde superior.
 for (const asa of document.querySelectorAll('.asa')) {

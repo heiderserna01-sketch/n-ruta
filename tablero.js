@@ -6,6 +6,7 @@ const Tablero = (() => {
   let modo = 'resumen';
   let elegido = '';
   let entregas = [];
+  let sinEntregar = []; // pedidos que los mensajeros dejaron como pendientes en el periodo
   let equipo = [];
   let ofertas = [];
   let previas = 0; // entregas del periodo anterior, para comparar
@@ -211,6 +212,7 @@ const Tablero = (() => {
       indicador(`${enLinea} de ${activos.length}`, 'en línea ahora', 'gps'),
       indicador(activos.length ? (entregas.length / activos.length).toFixed(1) : '0', 'promedio por mensajero', 'moto'),
       indicador(pendientes, 'postulaciones por responder', 'contrato'),
+      indicador(sinEntregar.length, dias === 1 ? 'pedidos pendientes hoy' : `pedidos pendientes en ${dias} días`, 'aviso'),
     );
     $('mando-izq').replaceChildren(cifras, estadoEntregas(enTurno));
     $('mando-der').replaceChildren(
@@ -230,7 +232,9 @@ const Tablero = (() => {
       valor: ranking.filter((m) => m.zona === z).reduce((t, m) => t + m.valor, 0),
     })).filter((z) => z.valor || z.nombre !== 'Sin zona');
 
+    const nombres = new Map(equipo.map((m) => [m.id, m.nombre]));
     return [
+      seccion(`Pedidos pendientes (${sinEntregar.length})`, Pendientes.lista(sinEntregar, nombres)),
       seccion('Por mensajero', ranking.length
         ? barras(ranking, verHistorial)
         : crear('p', 'Crea tu primer mensajero en la pestaña Mensajeros.', 'nota')),
@@ -248,6 +252,7 @@ const Tablero = (() => {
     if (!elegido) return [seccion('Histórico', crear('p', 'Todavía no tienes mensajeros.', 'nota'))];
 
     const suyas = entregas.filter((e) => e.usuario_id === elegido);
+    const suyosPendientes = sinEntregar.filter((p) => p.usuario_id === elegido);
     const porDia = new Map();
     for (const e of suyas) {
       const k = dia(new Date(e.entregada_en));
@@ -260,6 +265,7 @@ const Tablero = (() => {
       indicador(suyas.length, 'entregas'),
       indicador(porDia.size, 'días con entregas'),
       indicador(porDia.size ? (suyas.length / porDia.size).toFixed(1) : '0', 'promedio por día'),
+      indicador(suyosPendientes.length, 'pedidos pendientes', 'aviso'),
     );
 
     const jornadas = [...porDia.values()].map((grupo) => {
@@ -280,6 +286,7 @@ const Tablero = (() => {
     return [
       selector,
       cifras,
+      ...(suyosPendientes.length ? [seccion('Pedidos pendientes de este mensajero', Pendientes.lista(suyosPendientes))] : []),
       ...(jornadas.length ? jornadas : [seccion('Sin registros', crear('p', 'No hay entregas en este periodo.', 'nota'))]),
     ];
   }
@@ -300,15 +307,17 @@ const Tablero = (() => {
       // Se piden dos periodos: el actual y el anterior, para compararlos.
       const antes = desde();
       antes.setDate(antes.getDate() - dias);
-      const [e, m, o] = await Promise.all([
+      const [e, m, o, pe] = await Promise.all([
         pedir('GET', '/api/entregas', { desde: antes.toISOString() }),
         pedir('GET', '/api/mensajeros'),
         pedir('GET', '/api/ofertas'),
+        Pendientes.cargar(antes),
       ]);
       if (pedido !== dias) return;
       const corte = desde();
       entregas = e.filter((x) => new Date(x.entregada_en) >= corte);
       previas = e.length - entregas.length;
+      sinEntregar = pe.filter((x) => new Date(x.creada_en) >= corte);
       [equipo, ofertas] = [m, o];
       $('tablero-estado').textContent = '';
       if (!document.activeElement?.matches('#tablero select')) pintarTablero();
@@ -327,6 +336,7 @@ const Tablero = (() => {
     const visible = () => !$('vista-tablero').hidden && !document.hidden;
     sb.channel('entregas')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'entregas' }, () => { if (visible()) cargar(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pendientes' }, () => { if (visible()) cargar(); })
       .subscribe();
     setInterval(() => { if (visible()) cargar(); }, 10000);
   }

@@ -177,6 +177,31 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await como(LIBRE, 'delete from public.entregas');
   assert.strictEqual((await admin('select * from public.entregas')).length, 1);
 
+  // Pendientes: el mensajero los registra con su motivo; él y el administrador de su empresa los ven.
+  const pendiente = (motivo = 'No estaba', empresa = 1) => `insert into public.pendientes (clave, empresa_id, direccion, motivo, lat, lng)
+    values (gen_random_uuid(), ${empresa}, 'Calle 9 # 8-7', '${motivo}', 6, -75)`;
+  await como(MOTO, pendiente());
+  await como(LIBRE, pendiente('Dirección incorrecta', 'null'));
+  await falla(MOTO, pendiente('x', 2), /row-level security/); // no puede usar otra empresa
+  await falla(LIBRE, pendiente('x', 1), /row-level security/);
+  await falla(JEFE, pendiente(), /row-level security/); // el administrador no registra
+  await falla(MOTO, pendiente(''), /check/); // el motivo es obligatorio
+  await falla(MOTO, `insert into public.pendientes (clave, empresa_id, direccion, motivo, lat, lng, creada_en)
+    values (gen_random_uuid(), 1, 'x', 'y', 6, -75, now() - interval '9 days')`, /row-level security/);
+  assert.strictEqual((await como(MOTO, 'select * from public.pendientes')).length, 1);
+  assert.strictEqual((await como(MOTO2, 'select * from public.pendientes')).length, 0); // ni los compañeros
+  assert.strictEqual((await como(JEFE, 'select * from public.pendientes')).length, 1);   // el admin ve el de su mensajero
+  assert.strictEqual((await como(OTRO, 'select * from public.pendientes')).length, 0);   // otra empresa, no
+  assert.strictEqual((await como(LIBRE, 'select * from public.pendientes')).length, 1);  // el independiente, el suyo
+  await falla(MOTO, `update public.pendientes set motivo = 'z'`, /permission denied/);
+  await como(JEFE, 'delete from public.pendientes'); // el administrador no borra: no ve nada que pueda borrar
+  assert.strictEqual((await admin('select * from public.pendientes')).length, 2);
+  await como(MOTO, 'delete from public.pendientes'); // deshacer el mismo día
+  assert.strictEqual((await admin('select * from public.pendientes')).length, 1);
+  await db.exec("update public.pendientes set creada_en = now() - interval '2 days'");
+  await como(LIBRE, 'delete from public.pendientes');
+  assert.strictEqual((await admin('select * from public.pendientes')).length, 1); // pasado un día ya no se borra
+
   // Super admin: ve todas las cuentas, pero solo si la base se lo otorgó.
   const SUPER = U(6);
   await db.exec(`insert into auth.users values ('${SUPER}');
@@ -204,6 +229,8 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
   await db.exec(leer('reversas', 'superadmin.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('superadmin.sql'))));
+  await db.exec(leer('reversas', 'pendientes.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('pendientes.sql'))));
   await db.exec(leer('reversas', 'progreso.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('progreso_independiente.sql'))));
 

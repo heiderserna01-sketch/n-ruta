@@ -39,7 +39,7 @@ const Salida = (() => {
     const hechas = ruta.paradas.filter((p) => p.entregada).sort((a, b) => (a.entregadaEn || 0) - (b.entregadaEn || 0));
     // Se sale de la dirección de la última entrega; si aún no hay, de donde esté el mensajero.
     const origen = hechas[hechas.length - 1] || await ubicacionActual().catch(() => ruta.inicio);
-    const resto = todas ? [...ruta.paradas.filter((p) => !p.entregada), ...(ruta.regresar ? [ruta.inicio] : [])] : [destino];
+    const resto = todas ? [...ruta.paradas.filter(sinResolver), ...(ruta.regresar ? [ruta.inicio] : [])] : [destino];
     if (mio !== turno) return;
 
     const { data: d } = await sb.functions.invoke('trafico', {
@@ -61,7 +61,7 @@ const Salida = (() => {
   // Sin destino se inicia toda la ruta, empezando por la siguiente entrega.
   function abrir(destino) {
     const todas = !destino;
-    destino ||= ruta?.paradas.find((p) => !p.entregada);
+    destino ||= ruta?.paradas.find(sinResolver);
     if (!destino) return;
     cerrar();
 
