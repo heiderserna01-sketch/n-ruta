@@ -202,7 +202,7 @@ function entrar(usuario) {
   Sesion.guardar(usuario);
   $('acceso').hidden = true;
   const etiquetas = { admin: usuario.empresa, mensajero: `${usuario.empresa}${usuario.zona ? ` · Zona ${usuario.zona}` : ''}`, independiente: 'Independiente' };
-  $('quien').textContent = `${usuario.nombre} · ${etiquetas[usuario.rol]}`;
+  $('quien').textContent = usuario.rol === 'mensajero' ? `${usuario.nombre} - ${usuario.empresa}` : `${usuario.nombre} · ${etiquetas[usuario.rol]}`;
   $('menu').hidden = false;
   document.body.classList.add('dentro');
   // El super admin (permiso dado desde la base) ve además todas las cuentas, y empieza ahí.
