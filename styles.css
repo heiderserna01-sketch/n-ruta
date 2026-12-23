@@ -343,3 +343,14 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 .pin-ruta-caja { background: none; border: 0; }
 .pin-ruta { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; border-radius: 50%; color: #fff; font-size: .72rem; font-weight: 800; box-shadow: 0 1px 5px #0007; }
 .pin-ruta.siguiente { font-size: .9rem; box-shadow: 0 0 0 4px #ffffff55, 0 1px 6px #0008; }
+
+.acciones .eliminar { color: var(--mal); }
+
+#nav-panel { margin-top: 8px; max-height: 22vh; overflow-y: auto; border-radius: 12px; background: var(--suave); }
+#nav-panel .opcion { display: block; width: 100%; margin: 0; padding: 10px 12px; text-align: left; border-radius: 0; background: transparent; color: var(--texto); border-bottom: 1px solid var(--linea, #0001); font-size: .88rem; }
+#nav-panel .opcion b { display: block; }
+#nav-panel .opcion.elegida { background: var(--bien-suave); box-shadow: inset 4px 0 0 var(--bien); }
+#nav-panel .paso { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; font-size: .88rem; border-bottom: 1px solid var(--linea, #0001); }
+#nav-panel .paso b { white-space: nowrap; }
+#nav-panel .paso.actual { font-weight: 800; background: var(--bien-suave); }
+.nav-pie .fila { margin-top: 6px; }

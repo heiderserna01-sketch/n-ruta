@@ -209,6 +209,11 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await falla(MOTO, `update public.ruta_activa set usuario_id = '${MOTO2}'`, /permission denied/); // no se cambia de dueño
   await como(JEFE, 'delete from public.ruta_activa'); // el admin no borra nada
   assert.strictEqual((await admin('select * from public.ruta_activa')).length, 1);
+  // El tramo que sigue ahora (la ruta elegida): lo publica el mensajero y lo ve su administrador.
+  await como(MOTO, `update public.ruta_activa set tramo = '[[6.1,-75.1],[6.2,-75.2]]'`);
+  assert.strictEqual((await como(JEFE, 'select tramo from public.ruta_activa'))[0].tramo.length, 2);
+  await falla(MOTO, `update public.ruta_activa set tramo = '{"a":1}'`, /check/);
+  await como(MOTO, `update public.ruta_activa set tramo = null`);
   await como(MOTO, 'delete from public.ruta_activa'); // el mensajero la cierra al terminar
   assert.strictEqual((await admin('select * from public.ruta_activa')).length, 0);
 
@@ -245,8 +250,12 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turno_sin_horario.sql'))));
   await db.exec(leer('reversas', 'superadmin.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('superadmin.sql'))));
+  await db.exec(leer('reversas', 'ruta_activa_tramo.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('ruta_activa_tramo.sql'))));
+  await db.exec(leer('reversas', 'ruta_activa_tramo.sql'));
   await db.exec(leer('reversas', 'ruta_activa.sql'));
-  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('ruta_activa.sql'))));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('_ruta_activa.sql'))));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('ruta_activa_tramo.sql'))));
   await db.exec(leer('reversas', 'pendientes.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('_pendientes.sql'))));
   await db.exec(leer('reversas', 'progreso.sql'));

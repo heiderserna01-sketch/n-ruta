@@ -49,6 +49,9 @@ const RutasVivas = (() => {
       const c = color(m.id);
       if (r.geometria?.length > 1) L.polyline(r.geometria, { color: c, weight: 4, opacity: 0.75, dashArray: '2 8', lineCap: 'round' }).addTo(capa);
 
+      // La ruta que sigue ahora hacia su siguiente entrega (la elegida por el mensajero), en trazo continuo.
+      if (r.tramo?.length > 1) L.polyline(r.tramo, { color: c, weight: 6, opacity: 0.95, lineCap: 'round' }).addTo(capa);
+
       const punto = (p, icono, texto) => {
         L.marker([p.lat, p.lng], { icon: icono, zIndexOffset: 200 }).bindTooltip(texto, { direction: 'top' }).addTo(capa);
         puntos.push([p.lat, p.lng]);

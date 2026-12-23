@@ -5,6 +5,7 @@ const OSRM = NR_CONFIG.enrutador;
 const MAXIMO = 20; // más paradas vuelven lenta la búsqueda y el cálculo de la ruta
 const MI_UBICACION = 'Mi ubicación';
 let CLAVE = null;
+let ROL = ''; // rol de quien inició sesión
 const $ = (id) => document.getElementById(id);
 const CAMPOS = ['ciudad', 'vehiculo', 'partida', 'direcciones', 'criterio'];
 
@@ -369,6 +370,22 @@ function quitarPendiente(parada) {
   Historial.deshacerPendiente(parada);
 }
 
+// El independiente puede quitar de su ruta una entrega que ya no hará (la entregada se queda en su historial).
+async function eliminarParada(p) {
+  if (!confirm(`¿Eliminar de la ruta "${p.texto}"?`)) return;
+  if (p.pendiente) quitarPendiente(p); // deja de figurar como pendiente en el historial
+  ruta.paradas = ruta.paradas.filter((x) => x !== p);
+  if (!ruta.paradas.length) {
+    ruta = null;
+    $('editor').open = true;
+    pintar(false);
+    return estado('Eliminaste la última entrega: la ruta quedó vacía.');
+  }
+  pintar(false);
+  await trazar();
+  pintar(false);
+}
+
 function mover(i, salto) {
   const j = i + salto;
   if (j < 0 || j >= ruta.paradas.length) return;
@@ -466,6 +483,7 @@ function pintar(encuadrar) {
           : [boton('Pendiente', dejarPendiente, 'aviso', 'dejar-pendiente'), boton('Guiar', () => Salida.abrir(p), 'navegar')]),
         waze,
         maps,
+        ...(ROL === 'independiente' && !p.entregada ? [boton('Eliminar', () => eliminarParada(p), 'cerrar', 'eliminar')] : []),
         boton('', () => mover(i, -1), 'subir', 'orden', 'Subir'),
         boton('', () => mover(i, 1), 'bajar', 'orden', 'Bajar'),
       );
@@ -537,6 +555,7 @@ $('limpiar').onclick = () => {
 // Se llama al iniciar sesión: cada usuario tiene su propia ruta guardada.
 function cargarRuta(usuario) {
   CLAVE = `n-ruta:${usuario.id}`;
+  ROL = usuario.rol;
   try {
     const datos = JSON.parse(localStorage.getItem(CLAVE)) || {};
     for (const c of CAMPOS) if (datos[c]) $(c).value = datos[c];

@@ -7,6 +7,8 @@ const RutaViva = (() => {
   let usuario = null;
   let espera = null;
   let publicado = ''; // lo último que se envió, para no repetir
+  let tramo = null; // la ruta que sigue ahora hacia la siguiente entrega (la que eligió el mensajero)
+  let sinTramo = false; // la base aún no tiene la columna del tramo
 
   const redondear = ([lat, lng]) => [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5];
   const estadoDe = (p) => (p.entregada ? 'entregada' : p.pendiente ? 'sin_entregar' : 'pendiente');
@@ -18,14 +20,22 @@ const RutaViva = (() => {
     return Array.from({ length: MAX_PUNTOS }, (_, i) => redondear(geometria[Math.round(i * paso)]));
   }
 
+  // La guía por calles avisa aquí qué tramo sigue (o null al terminar).
+  function fijarTramo(linea) {
+    tramo = linea ? linea.map((p) => [p.lat, p.lng]) : null;
+    publicar();
+  }
+
   // null cuando no hay ruta en curso (nada por entregar).
   function contenido() {
     if (!ruta || !ruta.paradas.some(sinResolver)) return null;
-    return {
+    const datos = {
       inicio: { lat: ruta.inicio.lat, lng: ruta.inicio.lng, texto: (ruta.inicio.texto || '').slice(0, 120) },
       paradas: ruta.paradas.map((p) => ({ lat: p.lat, lng: p.lng, texto: p.texto.slice(0, 120), estado: estadoDe(p) })),
       geometria: aligerar(ruta.geometria),
     };
+    if (!sinTramo) datos.tramo = tramo ? aligerar(tramo) : null; // null borra el tramo anterior
+    return datos;
   }
 
   async function enviar() {
@@ -37,7 +47,11 @@ const RutaViva = (() => {
       if (datos) await pedir('PUT', '/api/ruta-activa', datos);
       else await pedir('DELETE', '/api/ruta-activa');
       publicado = huella;
-    } catch { /* sin señal: se reintenta con el siguiente cambio o a los 30 segundos */ }
+    } catch (e) {
+      // Si la base aún no tiene la columna del tramo, se publica la ruta sin ella.
+      if (datos && 'tramo' in datos && !sinTramo && /tramo/.test(e.message || '')) { sinTramo = true; publicar(); }
+      /* sin señal: se reintenta con el siguiente cambio o a los 30 segundos */
+    }
   }
 
   // Se llama cada vez que la ruta cambia; espera un momento para juntar cambios seguidos.
@@ -54,5 +68,5 @@ const RutaViva = (() => {
     setInterval(enviar, 30000);
   }
 
-  return { iniciar, publicar };
+  return { iniciar, publicar, fijarTramo };
 })();

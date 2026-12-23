@@ -9,7 +9,11 @@ const Navegacion = (() => {
   let vigia = null;
   let pantalla = null;
   let posicion = null;
-  let camino = null; // { linea, pasos, largo, segundos }
+  let camino = null; // { linea, pasos, largo, segundos, via } la que se está siguiendo
+  let caminos = []; // la mejor y sus alternas
+  let elegida = 0;
+  let panel = null; // 'rutas' | 'pasos' | null
+  let pasoMostrado = -1;
   let recorrido = 0;
   let calculando = false;
   let ultimoCalculo = 0;
@@ -52,6 +56,11 @@ const Navegacion = (() => {
     if (!mapa) return;
     capa.clearLayers();
     yo = null;
+    caminos.forEach((c, i) => {
+      if (i === elegida) return;
+      const alterna = L.polyline(c.linea.map((p) => [p.lat, p.lng]), { color: '#8a94a8', weight: 6, opacity: 0.8, dashArray: '2 9', lineCap: 'round' }).addTo(capa);
+      alterna.on('click', () => elegir(i)); // tocar una alterna en el mapa la elige
+    });
     if (camino) L.polyline(camino.linea.map((p) => [p.lat, p.lng]), { color: '#1ec8f0', weight: 7, opacity: 0.95, className: 'trazo' }).addTo(capa);
     L.marker([parada.lat, parada.lng], {
       icon: L.divIcon({ className: 'pin inicio', html: '<svg class="icono"><use href="#i-check"/></svg>', iconSize: [34, 34] }),
@@ -73,6 +82,75 @@ const Navegacion = (() => {
     if (siguiendo) mapa.setView([posicion.lat, posicion.lng], 17, { animate: true });
   }
 
+  // Una ruta de OSRM: su línea, sus pasos con la distancia donde ocurren y la calle principal.
+  function construir(r) {
+    const linea = [];
+    const pasos = [];
+    let metros = 0;
+    let via = '';
+    let mayor = 0;
+    for (const s of r.legs[0].steps) {
+      pasos.push({ ...NR.instruccion(s), en: metros });
+      if (s.name && s.distance > mayor) { mayor = s.distance; via = s.name; }
+      for (const [lng, lat] of s.geometry.coordinates) {
+        const p = { lat, lng };
+        if (linea.length) metros += NR.haversine(linea[linea.length - 1], p);
+        linea.push(p);
+      }
+    }
+    return { linea, pasos, largo: metros, segundos: r.duration, via };
+  }
+
+  // Cambia a otra ruta alterna: se sigue desde donde esté el mensajero y el administrador la ve.
+  function elegir(i) {
+    if (!caminos[i] || i === elegida) return;
+    elegida = i;
+    camino = caminos[i];
+    recorrido = posicion ? NR.progreso(camino.linea, posicion, 0).recorrido : 0;
+    dicho.clear();
+    pasoMostrado = -1;
+    RutaViva.fijarTramo(camino.linea);
+    dibujar();
+    avanzar();
+    mostrarPanel();
+  }
+
+  const minutosDe = (c) => Math.max(1, Math.round(c.segundos / 60));
+
+  function mostrarPanel() {
+    $('nav-rutas').setAttribute('aria-expanded', String(panel === 'rutas'));
+    $('nav-pasos').setAttribute('aria-expanded', String(panel === 'pasos'));
+    $('nav-panel').hidden = !panel;
+    if (!panel) return;
+    if (!camino) return $('nav-panel').replaceChildren(crear('p', 'Calculando la ruta…', 'ayuda'));
+    if (panel === 'rutas') {
+      $('nav-panel').replaceChildren(...caminos.map((c, i) => {
+        const b = boton('', () => elegir(i), null, `opcion${i === elegida ? ' elegida' : ''}`);
+        b.append(
+          crear('b', `${i === 0 ? 'Más rápida' : `Alterna ${i}`} · ${minutosDe(c)} min · ${distancia(c.largo)}`),
+          crear('span', c.via ? `por ${c.via}` : 'por calles locales'),
+        );
+        return b;
+      }));
+      if (caminos.length < 2) $('nav-panel').append(crear('p', 'No hay otra ruta distinta para este trayecto.', 'ayuda'));
+      return;
+    }
+    // Indicaciones: lo que falta del recorrido, paso por paso.
+    const actual = camino.pasos.findIndex((p) => p.en > recorrido + 8);
+    const desde = actual === -1 ? camino.pasos.length - 1 : actual;
+    $('nav-panel').replaceChildren(...camino.pasos.slice(desde).map((p, k) => {
+      const fila = crear('div', '', `paso${k === 0 ? ' actual' : ''}`);
+      fila.append(crear('span', p.texto), crear('b', distancia(Math.max(0, p.en - recorrido))));
+      return fila;
+    }));
+  }
+
+  function alternarPanel(cual) {
+    panel = panel === cual ? null : cual;
+    pasoMostrado = -1;
+    mostrarPanel();
+  }
+
   async function calcular() {
     if (calculando || !posicion) return;
     calculando = true;
@@ -80,20 +158,12 @@ const Navegacion = (() => {
     const destino = parada;
     try {
       const coords = `${posicion.lng},${posicion.lat};${destino.lng},${destino.lat}`;
-      const d = await pedirJson(`${OSRM}/route/v1/driving/${coords}?steps=true&overview=false&geometries=geojson`);
+      const d = await pedirJson(`${OSRM}/route/v1/driving/${coords}?steps=true&overview=full&alternatives=true&geometries=geojson`);
       if (destino !== parada || !activa()) return;
-      const linea = [];
-      const pasos = [];
-      let metros = 0;
-      for (const s of d.routes[0].legs[0].steps) {
-        pasos.push({ ...NR.instruccion(s), en: metros });
-        for (const [lng, lat] of s.geometry.coordinates) {
-          const p = { lat, lng };
-          if (linea.length) metros += NR.haversine(linea[linea.length - 1], p);
-          linea.push(p);
-        }
-      }
-      camino = { linea, pasos, largo: metros, segundos: d.routes[0].duration };
+      caminos = d.routes.slice(0, 3).map(construir);
+      elegida = 0;
+      camino = caminos[0];
+      RutaViva.fijarTramo(camino.linea);
       recorrido = 0;
       dicho.clear();
       dibujar();
@@ -146,6 +216,7 @@ const Navegacion = (() => {
     const paso = camino.pasos[i === -1 ? camino.pasos.length - 1 : i];
     const metros = Math.max(0, paso.en - recorrido);
     indicar(paso.texto, metros, paso.angulo);
+    if (panel === 'pasos' && i !== pasoMostrado) { pasoMostrado = i; mostrarPanel(); }
     const minutos = Math.max(1, Math.round((camino.segundos * (falta / (camino.largo || 1))) / 60));
     $('nav-resto').textContent = `${distancia(falta)} · ${minutos} min sin trancón`;
 
@@ -158,6 +229,11 @@ const Navegacion = (() => {
 
   function mostrarParada() {
     camino = null;
+    caminos = [];
+    elegida = 0;
+    panel = null;
+    mostrarPanel();
+    RutaViva.fijarTramo(null);
     recorrido = 0;
     ultimoCalculo = 0;
     dicho.clear();
@@ -221,6 +297,7 @@ const Navegacion = (() => {
     Nativo.callar();
     window.speechSynthesis?.cancel();
     $('navegacion').hidden = true;
+    RutaViva.fijarTramo(null);
   }
 
   // Pasa a la siguiente parada por resolver; si no queda ninguna, termina la guía.
@@ -254,6 +331,8 @@ const Navegacion = (() => {
   $('nav-entregar').onclick = entregar;
   $('nav-pendiente').onclick = dejarPendiente;
   $('nav-salir').onclick = salir;
+  $('nav-rutas').onclick = () => alternarPanel('rutas');
+  $('nav-pasos').onclick = () => alternarPanel('pasos');
   $('nav-saltar').onclick = () => {
     const lista = pendientes();
     parada = lista[(lista.indexOf(parada) + 1) % lista.length];
