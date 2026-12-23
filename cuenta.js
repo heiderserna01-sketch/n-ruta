@@ -190,7 +190,7 @@ function irA(vista) {
 async function cerrarSesion() {
   const usuario = Sesion.usuario();
   if (usuario?.rol === 'mensajero') {
-    if (Turno.abierto()) return alert('Tienes un turno abierto. Marca la salida al cumplirlo o pide a tu empresa que lo cierre.');
+    if (Turno.abierto()) return alert('Tienes un turno abierto. Marca tu salida o pide a tu empresa que lo cierre.');
     Ubicacion.detener();
     await pedir('DELETE', '/api/posicion').catch(() => {});
   }

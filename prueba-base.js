@@ -55,26 +55,12 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   const horario = (u, e, s) => `select public.asignar_turno('${u}', ${e ? `'${e}'` : 'null'}, ${s ? `'${s}'` : 'null'})`;
   const atrasar = (u, horas) => db.exec(`update public.turnos set inicio = now() - interval '${horas} hours' where usuario_id = '${u}' and fin is null`);
 
-  // Sin turno no hay ubicación ni ingreso.
+  // Sin turno no hay ubicación. El ingreso no pide horario ni límite de horas.
   await falla(MOTO, posicion(MOTO), /row-level security/);
-  await falla(MOTO, turno('ingreso'), /no te ha asignado turno/);
-
-  // El horario lo pone solo su administrador, de 8 a 10 horas.
-  await falla(MOTO, horario(MOTO, '07:00', '16:00'), /permiso/);
-  await falla(OTRO, horario(MOTO, '07:00', '16:00'), /no encontrado/);
-  await falla(JEFE, horario(MOTO, '07:00', '12:00'), /entre 8 y 10/);
-  await falla(JEFE, horario(MOTO, '07:00', '18:00'), /entre 8 y 10/);
-  await falla(JEFE, horario(MOTO, '07:00', null), /turno_de_8_a_10_horas/);
-  await como(JEFE, horario(MOTO, '22:00', '06:00')); // nocturno, 8 horas
-  await como(JEFE, horario(MOTO, '07:00', '16:00'));
-  await falla(MOTO, `update public.perfiles set turno_salida = '15:00' where id = '${MOTO}'`, /permission denied/);
-
-  // Ingreso: activa la ubicación, que ya no se puede borrar, y la salida queda bloqueada.
-  assert.strictEqual((await como(MOTO, turno('ingreso')))[0].minutos, 540);
+  assert.strictEqual((await como(MOTO, turno('ingreso')))[0].minutos, 840);
   await como(MOTO, posicion(MOTO));
   await como(MOTO, `delete from public.posiciones where usuario_id = '${MOTO}'`);
   assert.strictEqual((await admin('select * from public.posiciones')).length, 1);
-  await falla(MOTO, turno('salida'), /turno completo/);
   await falla(MOTO, turno('ingreso'), /Ya hay un turno abierto/);
   await falla(MOTO, `update public.turnos set fin = now()`, /permission denied/);
   await falla(MOTO, `delete from public.turnos`, /permission denied/);
@@ -89,23 +75,25 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await falla(OTRO, turno('salida', MOTO), /no encontrado/);
   await falla(LIBRE, turno('ingreso'), /permiso/);
 
-  // Cumplido el turno, el mensajero marca salida; se borra la posición y no repite el mismo día.
-  await atrasar(MOTO, 9.01);
+  // El mensajero marca salida cuando quiera (sin esperar horas); se borra la posición y puede volver a ingresar.
   assert.strictEqual((await como(MOTO, turno('salida')))[0].fin_por, 'mensajero');
   assert.strictEqual((await admin('select * from public.posiciones')).length, 0);
   await falla(MOTO, posicion(MOTO), /row-level security/);
-  await db.exec(`update public.turnos set inicio = now(), fin = now() where usuario_id = '${MOTO}'`);
-  await falla(MOTO, turno('ingreso'), /turno de hoy/);
+  await como(MOTO, turno('ingreso'));
+  await como(MOTO, turno('salida'));
+  // El administrador puede ver las horas de ingreso y salida de hoy.
+  const hoy = await como(JEFE, `select inicio, fin from public.turnos where usuario_id = '${MOTO}' and fin is not null`);
+  assert.strictEqual(hoy.length, 2);
 
   // El administrador marca ingreso y salida cuando quiera, aun sin horario.
   assert.strictEqual((await como(JEFE, turno('ingreso', MOTO)))[0].inicio_por, 'admin');
   await como(MOTO, posicion(MOTO));
   assert.strictEqual((await como(JEFE, turno('salida', MOTO)))[0].fin_por, 'admin');
-  assert.strictEqual((await como(JEFE, turno('ingreso', MOTO2)))[0].minutos, 480);
+  assert.strictEqual((await como(JEFE, turno('ingreso', MOTO2)))[0].minutos, 840);
 
-  // Si nadie marca la salida, a las 2 horas de cumplido deja de aceptarse la ubicación.
+  // Si nadie marca la salida, a las 16 horas deja de aceptarse la ubicación.
   await como(MOTO2, posicion(MOTO2));
-  await atrasar(MOTO2, 10.1);
+  await atrasar(MOTO2, 16.1);
   await falla(MOTO2, posicion(MOTO2), /row-level security/);
   await como(JEFE, turno('ingreso', MOTO2));
   assert.strictEqual((await admin(`select fin_por from public.turnos where usuario_id = '${MOTO2}' order by id limit 1`))[0].fin_por, 'automatico');
@@ -246,9 +234,15 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await falla(SUPER, 'select public.todas_las_cuentas()', /permiso/); // desactivado, sin acceso
 
   // La reversa deja la base como antes, y la migración se puede volver a aplicar.
+  await db.exec(leer('reversas', 'turno_sin_horario.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turno_sin_horario.sql'))));
+  await db.exec(leer('reversas', 'turno_sin_horario.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turno_sin_horario.sql'))));
+  await db.exec(leer('reversas', 'turno_sin_horario.sql'));
   await db.exec(leer('reversas', 'turnos.sql'));
   await como(MOTO, posicion(MOTO));
-  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('20261222171129_turnos.sql'))));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turno_sin_horario.sql'))));
   await db.exec(leer('reversas', 'superadmin.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('superadmin.sql'))));
   await db.exec(leer('reversas', 'ruta_activa.sql'));

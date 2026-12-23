@@ -106,11 +106,10 @@ Migración `turnos` (tabla `turnos`, columnas `turno_entrada` y `turno_salida` e
 
 | Función (`rpc`) | Quién | Regla |
 | --- | --- | --- |
-| `asignar_turno(mensajero, entrada, salida)` | `admin` | De 8 a 10 horas; admite turnos nocturnos |
 | `marcar_turno(accion, mensajero)` | `mensajero` | Un ingreso por día; la salida solo al cumplir el turno |
 | `marcar_turno(accion, mensajero)` | `admin` | Ingreso o salida en cualquier momento |
 
-La base solo acepta la ubicación con un turno abierto y no deja borrarla mientras dure. Si nadie marca la salida, el turno vence 2 horas después de cumplido. El mensajero no tiene interruptor y no puede cerrar sesión con un turno abierto. En el navegador, con la página fuera de pantalla no se envía ubicación: el administrador ve "Sin señal".
+La base solo acepta la ubicación con un turno abierto y no deja borrarla mientras dure. Si nadie marca la salida, el turno se cierra solo a las 16 horas. No hay horario ni límite de horas: el administrador ve la hora real de ingreso y de salida. El mensajero no tiene interruptor y no puede cerrar sesión con un turno abierto. En el navegador, con la página fuera de pantalla no se envía ubicación: el administrador ve "Sin señal".
 
 **En las apps** (pendiente de la migración `rastreo`), un servicio propio (`RastreoService.java`, `Rastreo.swift`) envía cada 10 s con la pantalla apagada o con Waze al frente. No usa la sesión: al iniciar el turno la app pide una llave con `crear_llave_rastreo` y el servicio llama `reportar_posicion(llave, …)`, que solo acepta posiciones con el turno abierto y responde `false` cuando termina, con lo que el servicio se apaga. De la llave se guarda solo su huella.
 

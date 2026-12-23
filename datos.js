@@ -43,15 +43,20 @@ async function mensajeros() {
   const [personas, posiciones, turnos] = await Promise.all([
     resultado(sb.from('perfiles').select('*').eq('rol', 'mensajero').eq('empresa_id', yo.empresa_id).order('nombre')),
     resultado(sb.from('posiciones').select('*').eq('empresa_id', yo.empresa_id)),
-    resultado(sb.from('turnos').select('*').eq('empresa_id', yo.empresa_id).is('fin', null)),
+    resultado(sb.from('turnos').select('*').eq('empresa_id', yo.empresa_id)
+      .or(`fin.is.null,inicio.gte.${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}T00:00:00-05:00`)
+      .order('inicio', { ascending: false })),
   ]);
-  const turnoDe = new Map(turnos.map((t) => [t.usuario_id, t]));
+  const turnoDe = new Map(turnos.filter((t) => !t.fin).map((t) => [t.usuario_id, t]));
+  const hoyDe = new Map(); // ingresos y salidas de hoy, el más reciente primero
+  for (const t of turnos) hoyDe.set(t.usuario_id, [...(hoyDe.get(t.usuario_id) || []), t]);
   const porId = new Map(posiciones.map((p) => [p.usuario_id, p]));
   return personas
     .map((m) => {
       const p = porId.get(m.id);
       const turno = turnoDe.get(m.id) || null;
-      return p ? { ...m, ...p, actualizado: Date.parse(p.actualizado), turno } : { ...m, turno };
+      const turnosHoy = hoyDe.get(m.id) || [];
+      return p ? { ...m, ...p, actualizado: Date.parse(p.actualizado), turno, turnosHoy } : { ...m, turno, turnosHoy };
     })
     .sort((a, b) => b.activo - a.activo);
 }
@@ -122,12 +127,10 @@ async function pedir(metodo, url, datos = {}) {
       const yo = await miPerfil();
       const [turno] = await resultado(sb.from('turnos').select('*').eq('usuario_id', yo.id)
         .order('inicio', { ascending: false }).limit(1));
-      return { horario: { entrada: yo.turno_entrada, salida: yo.turno_salida }, turno: turno || null };
+      return { turno: turno || null };
     }
     case 'POST turno':
       return resultado(sb.rpc('marcar_turno', datos));
-    case 'PATCH horarios :id':
-      return resultado(sb.rpc('asignar_turno', { mensajero: id, entrada: datos.entrada || null, salida: datos.salida || null }));
     case 'GET entregas': {
       // Supabase entrega máximo 1000 filas por consulta: se piden por páginas.
       const todas = [];

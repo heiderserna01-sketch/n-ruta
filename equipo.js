@@ -11,7 +11,6 @@ const Equipo = (() => {
   const turnoDe = (m) => NR.estadoTurno(m.turno, Date.now());
   const enLinea = (m) => turnoDe(m).abierto && m.actualizado && Date.now() - m.actualizado < SIN_SENAL;
   const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
-  const borradores = new Map(); // horario a medio escribir, para no perderlo al redibujar
 
   function senal(m) {
     if (!m.activo) return 'Desactivado';
@@ -32,29 +31,6 @@ const Equipo = (() => {
   }
   const cambiar = (id, datos) => hacer(() => pedir('PATCH', `/api/mensajeros/${id}`, datos));
 
-  function turnoLaboral(m) {
-    const caja = crear('div', '', 'horario');
-    const campo = (nombre, texto) => {
-      const etiqueta = crear('label', texto);
-      const entrada = crear('input');
-      entrada.type = 'time';
-      entrada.value = borradores.get(m.id)?.[nombre] ?? (m[`turno_${nombre}`] || '').slice(0, 5);
-      entrada.oninput = () => borradores.set(m.id, { ...borradores.get(m.id), [nombre]: entrada.value });
-      etiqueta.append(entrada);
-      return etiqueta;
-    };
-    const desde = campo('entrada', 'Entrada');
-    const hasta = campo('salida', 'Salida');
-    caja.append(desde, hasta, boton('Guardar turno', () => hacer(async () => {
-      const entrada = desde.control.value;
-      const salida = hasta.control.value;
-      if (Boolean(entrada) !== Boolean(salida)) throw new Error('Completa la hora de entrada y la de salida.');
-      await pedir('PATCH', `/api/horarios/${m.id}`, { entrada, salida });
-      borradores.delete(m.id);
-    }), null, 'secundario'));
-    return caja;
-  }
-
   function fila(m) {
     const li = crear('li');
     li.className = 'persona';
@@ -63,10 +39,13 @@ const Equipo = (() => {
     li.append(crear('div', `${m.vehiculo} · ${m.telefono} · ${m.correo}`, 'nota'));
     if (m.total) li.append(crear('div', `Entregas: ${m.entregadas} de ${m.total}`, 'nota'));
     const t = turnoDe(m);
-    if (t.abierto) li.append(crear('div', `En turno desde las ${hora(t.inicio)} · lo cumple a las ${hora(t.cumple)}`, 'nota'));
+    // Horas reales de hoy: ingreso y salida de cada turno, del primero al último.
+    for (const x of [...(m.turnosHoy || [])].reverse()) {
+      li.append(crear('div', `Ingreso ${hora(Date.parse(x.inicio))} · ${x.fin ? `Salida ${hora(Date.parse(x.fin))}` : 'sin marcar salida'}`, 'nota turno-hora'));
+    }
     if (m.activo) {
       const accion = t.abierto ? 'salida' : 'ingreso';
-      li.append(turnoLaboral(m), boton(`Marcar ${accion}`, () => {
+      li.append(boton(`Marcar ${accion}`, () => {
         if (confirm(`¿Marcar ${accion} a ${m.nombre}?`)) hacer(() => pedir('POST', '/api/turno', { accion, mensajero: m.id }));
       }, 'check', 'marcar-turno'));
     }

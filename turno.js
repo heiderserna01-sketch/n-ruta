@@ -1,32 +1,30 @@
 'use strict';
 // Turno laboral del mensajero de empresa. Con turno abierto la ubicación va siempre encendida.
-// Las reglas (horario y cuándo se puede marcar salida) las hace cumplir la base de datos.
+// Sin horario: el mensajero marca ingreso y salida cuando quiera y la empresa ve las horas.
 
 const Turno = (() => {
-  let datos = null; // { horario: { entrada, salida }, turno }
+  let datos = null; // { turno }
 
   const hora = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
-  const reloj = (t) => { const [h, m] = t.split(':').map(Number); return hora(new Date(2000, 0, 1, h, m)); };
   const diaColombia = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
   const abierto = () => NR.estadoTurno(datos?.turno, Date.now()).abierto;
 
   function pintar() {
     if (!datos) return;
-    const { horario, turno } = datos;
+    const { turno } = datos;
     const e = NR.estadoTurno(turno, Date.now());
-    const hechoHoy = !e.abierto && turno && diaColombia(Date.parse(turno.inicio)) === diaColombia(Date.now());
+    const hoy = turno && diaColombia(Date.parse(turno.inicio)) === diaColombia(Date.now());
 
-    $('turno-horario').textContent = horario.entrada
-      ? `Tu horario: ${reloj(horario.entrada)} a ${reloj(horario.salida)}`
-      : 'Tu empresa aún no te ha asignado turno laboral.';
+    $('turno-horario').textContent = 'Marca tu ingreso al empezar y tu salida al terminar. Tu empresa ve la hora de cada uno.';
     if (e.abierto) {
-      $('turno-estado').textContent = `En turno desde las ${hora(e.inicio)} · ` +
-        (e.cumplido ? 'turno cumplido, ya puedes marcar salida' : `la salida aparece a las ${hora(e.cumple)}`);
+      $('turno-estado').textContent = `Ingreso marcado a las ${hora(e.inicio)}`;
+    } else if (hoy && turno.fin) {
+      $('turno-estado').textContent = `Ingreso ${hora(Date.parse(turno.inicio))} · Salida ${hora(Date.parse(turno.fin))}`;
     } else {
-      $('turno-estado').textContent = hechoHoy ? 'Turno de hoy terminado.' : 'Fuera de turno.';
+      $('turno-estado').textContent = 'Fuera de turno.';
     }
-    $('turno-ingreso').hidden = $('turno-aviso').hidden = Boolean(e.abierto || hechoHoy || !horario.entrada);
-    $('turno-salida').hidden = !(e.abierto && e.cumplido);
+    $('turno-ingreso').hidden = $('turno-aviso').hidden = e.abierto;
+    $('turno-salida').hidden = !e.abierto;
     $('turno-abierto-aviso').hidden = !e.abierto;
     if (e.abierto) Ubicacion.empezar();
     else Ubicacion.detener();

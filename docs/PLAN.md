@@ -73,7 +73,7 @@ Cada fase termina con pruebas, documentación al día y tu revisión.
 - Logo, tema azul noche y centro de operaciones para la empresa.
 
 ### Publicado, falta probar en la calle
-- **Turno laboral**: horario de 8 a 10 horas, ingreso y salida, ubicación obligatoria en turno, control del administrador. Falta el recorrido completo con un mensajero y un celular.
+- **Turno laboral**: ingreso y salida sin horario (el administrador ve las horas), ubicación obligatoria en turno, control del administrador. Falta el recorrido completo con un mensajero y un celular.
 - **App Android** (`descargas/n-ruta.apk`): el envío en segundo plano se probó en un emulador contra un servidor de prueba (pantalla apagada, ahorro de batería, otra app al frente y app cerrada). Falta un teléfono real. En el emulador, el componente web de Android falló una vez al liberar memoria con la app ya cerrada y el turno terminado; no afecta el envío.
 - **App de iPhone**: compiló y pasó la prueba en un iPhone simulado (GitHub) el 2026-12-22. Falta un iPhone real y la cuenta de Apple.
 
