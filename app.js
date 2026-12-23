@@ -2,7 +2,7 @@
 
 const GEOCODER = NR_CONFIG.geocodificador;
 const OSRM = NR_CONFIG.enrutador;
-const MAXIMO = 80;
+const MAXIMO = 20; // más paradas vuelven lenta la búsqueda y el cálculo de la ruta
 const MI_UBICACION = 'Mi ubicación';
 let CLAVE = null;
 const $ = (id) => document.getElementById(id);
@@ -186,7 +186,7 @@ async function trazar() {
 async function crearRuta() {
   const lineas = NR.separarDirecciones($('direcciones').value);
   if (!lineas.length) return estado('Escribe al menos una dirección.', true);
-  if (lineas.length > MAXIMO) return estado(`Máximo ${MAXIMO} direcciones por ruta.`, true);
+  if (lineas.length > MAXIMO) return estado(`Máximo ${MAXIMO} direcciones por ruta y escribiste ${lineas.length}. Divídelas en dos rutas.`, true);
   if (!$('ciudad').value.trim() && lineas.some((l) => !NR.coordenadas(l))) {
     return estado('Escribe la ciudad para ubicar bien las direcciones.', true);
   }
@@ -427,6 +427,13 @@ async function ocupado(tarea) {
 }
 
 $('calcular').onclick = () => ocupado(crearRuta);
+function contarDirecciones() {
+  const n = NR.separarDirecciones($('direcciones').value).length;
+  const el = $('contador');
+  el.textContent = `${n} de ${MAXIMO} direcciones`;
+  el.className = n > MAXIMO ? 'ayuda error' : 'ayuda';
+}
+$('direcciones').addEventListener('input', contarDirecciones);
 $('reoptimizar').onclick = () => ocupado(ordenar);
 $('vehiculo').onchange = () => pintar(false);
 for (const c of CAMPOS) $(c).addEventListener('change', guardar);
@@ -457,6 +464,7 @@ $('limpiar').onclick = () => {
   if (!confirm('¿Borrar las direcciones y la ruta actual?')) return;
   ruta = null;
   $('direcciones').value = $('partida').value = '';
+  contarDirecciones();
   $('editor').open = true;
   pintar(false);
   estado('');
@@ -468,6 +476,7 @@ function cargarRuta(usuario) {
   try {
     const datos = JSON.parse(localStorage.getItem(CLAVE)) || {};
     for (const c of CAMPOS) if (datos[c]) $(c).value = datos[c];
+    contarDirecciones();
     if (!$('ciudad').value) $('ciudad').value = usuario.ciudad;
     $('regresar').checked = Boolean(datos.regresar);
     ruta = datos.ruta || null;

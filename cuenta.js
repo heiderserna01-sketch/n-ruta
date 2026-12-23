@@ -252,18 +252,36 @@ function soloDelTipo(tipo) {
 }
 soloDelTipo('independiente');
 
-// Modo oscuro de entrada; la persona puede cambiar a claro y se recuerda.
-const temaGuardado = () => { try { return localStorage.getItem('n-ruta:tema'); } catch { return null; } };
+// Tema automático: claro de día y oscuro desde las 7 pm hasta las 6 am.
+// Si la persona lo cambia a mano, se respeta hasta que llegue el siguiente cambio (7 pm o 6 am).
+const periodoActual = () => { const h = new Date().getHours(); return h >= 19 || h < 6 ? 'noche' : 'dia'; };
+const temaDelPeriodo = () => (periodoActual() === 'noche' ? 'oscuro' : 'claro');
 const aplicarTema = (t) => {
   document.documentElement.dataset.tema = t;
   Nativo.barras(t === 'oscuro');
 };
-aplicarTema(temaGuardado() || 'oscuro');
+function temaInicial() {
+  try {
+    const manual = JSON.parse(localStorage.getItem('n-ruta:tema-manual'));
+    if (manual && manual.periodo === periodoActual()) return manual.tema;
+  } catch { /* sin elección guardada */ }
+  return temaDelPeriodo();
+}
+aplicarTema(temaInicial());
 $('tema').onclick = () => {
   const t = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
   aplicarTema(t);
-  try { localStorage.setItem('n-ruta:tema', t); } catch { /* no se recuerda */ }
+  try { localStorage.setItem('n-ruta:tema-manual', JSON.stringify({ tema: t, periodo: periodoActual() })); } catch { /* no se recuerda */ }
 };
+// Revisa cada minuto (y al volver a la app) para cambiar solo al llegar la noche o el día.
+let periodoAplicado = periodoActual();
+const revisarPeriodo = () => {
+  if (periodoActual() === periodoAplicado) return;
+  periodoAplicado = periodoActual();
+  aplicarTema(temaDelPeriodo());
+};
+setInterval(revisarPeriodo, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarPeriodo(); });
 
 // En celular el panel se agranda o reduce tocando o arrastrando su borde superior.
 for (const asa of document.querySelectorAll('.asa')) {
