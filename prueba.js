@@ -189,3 +189,14 @@ assert.deepStrictEqual(tramos.map((t) => [t.desde, t.hasta]), [[1, 4], [5, 8], [
   console.error(e);
   process.exitCode = 1;
 });
+
+// Dirección + nombre del sitio.
+assert.deepStrictEqual(NR.separarLugar('Carrera 70 # 44-20 Éxito Laureles'), { direccion: 'Carrera 70 # 44-20', lugar: 'Éxito Laureles' });
+assert.deepStrictEqual(NR.separarLugar('Éxito Laureles Carrera 70 # 44-20'), { direccion: 'Carrera 70 # 44-20', lugar: 'Éxito Laureles' });
+assert.deepStrictEqual(NR.separarLugar('Calle 33 # 74-20, Unicentro'), { direccion: 'Calle 33 # 74-20', lugar: 'Unicentro' });
+assert.strictEqual(NR.separarLugar('Calle 10 # 43E-31'), null);
+assert.strictEqual(NR.separarLugar('Parque Lleras'), null);
+assert.strictEqual(NR.nombreCoincide('Éxito Laureles', 'Laureles', 76), false);
+assert.strictEqual(NR.nombreCoincide('Unicentro', 'Med Unicentro', 70), true);
+assert.strictEqual(NR.nombreCoincide('Panadería Don Pan', 'Panadería', 84), false);
+assert.strictEqual(NR.nombreCoincide('Droguería La Rebaja Laureles', 'Droguería La Rebaja', 85), true);

@@ -72,13 +72,57 @@ async function zonaDe(ciudad) {
   return zonas.get(ciudad);
 }
 
+// Busca por nombre de sitio (centro comercial, clínica, tienda, parque…) dentro de la zona de la ciudad.
+const TIPOS_LUGAR = ['POI', 'PointAddress', 'StreetAddress', 'Subaddress'];
+async function buscarLugar(nombre, ciudad) {
+  const zona = ciudad && await zonaDe(ciudad);
+  if (!zona) return null;
+  const [oeste, sur, este, norte] = zona.searchExtent.split(',').map(Number);
+  const dentro = (r) => r.lng >= oeste && r.lng <= este && r.lat >= sur && r.lat <= norte;
+  const todos = [...await buscarTodas(`${nombre}, ${ciudad}`, zona), ...await buscarTodas(nombre, zona)];
+  const r = todos.filter((c) => TIPOS_LUGAR.includes(c.tipo) && c.puntaje >= 70 && dentro(c) && NR.nombreCoincide(nombre, c.hallado, c.puntaje)).sort((a, b) => b.puntaje - a.puntaje)[0];
+  return r ? { ...r, dudosa: r.puntaje < 90 } : null;
+}
+
+// Dirección + nombre del sitio ("Cra 70 # 44-20 Éxito Laureles"): hay muchos sitios con la misma dirección,
+// así que se busca el nombre cerca de la dirección y se queda el sitio que coincide.
+async function ubicarConLugar({ direccion, lugar }) {
+  const base = await ubicar(direccion);
+  if (!base) {
+    const solo = await buscarLugar(lugar, $('ciudad').value.trim()).catch(() => null);
+    return solo ? { ...solo, dudosa: true } : null;
+  }
+  const radio = base.dudosa ? 1200 : 700;
+  const g = 0.012;
+  const extra = { location: `${base.lng},${base.lat}`, searchExtent: `${base.lng - g},${base.lat - g},${base.lng + g},${base.lat + g}`, maxLocations: '8' };
+  const cerca = (await buscarTodas(lugar, extra).catch(() => []))
+    .filter((c) => TIPOS_LUGAR.includes(c.tipo) && c.puntaje >= 60 && NR.haversine(base, c) <= radio && NR.nombreCoincide(lugar, c.hallado, c.puntaje))
+    .sort((a, b) => b.puntaje - a.puntaje)[0];
+  if (!cerca) {
+    // La dirección quedó aproximada: si el nombre aparece en la ciudad, es mejor pista que una esquina.
+    const solo = base.dudosa ? await buscarLugar(lugar, $('ciudad').value.trim()).catch(() => null) : null;
+    const ciudad = NR.sinTildes($('ciudad').value.trim());
+    const fueraDeCiudad = ciudad && !NR.sinTildes(base.hallado).includes(ciudad);
+    return solo && (fueraDeCiudad || NR.haversine(base, solo) <= 3000) ? { ...solo, dudosa: true } : base;
+  }
+  return { ...cerca, hallado: `${cerca.hallado} · ${direccion}`, dudosa: false };
+}
+
 async function ubicar(direccion) {
+  const mixta = NR.separarLugar(direccion);
+  if (mixta) return ubicarConLugar(mixta);
   const directas = NR.coordenadas(direccion);
   if (directas) return { ...directas, hallado: 'Coordenadas', dudosa: false };
 
   const ciudad = $('ciudad').value.trim();
   const conCiudad = (d) => (ciudad ? `${d}, ${ciudad}` : d);
   const enCiudad = (r) => !ciudad || NR.sinTildes(r.hallado).includes(NR.sinTildes(ciudad));
+
+  // Sin números es el nombre de un sitio: se busca primero como lugar.
+  if (!/\d/.test(direccion)) {
+    const lugar = await buscarLugar(direccion, ciudad).catch(() => null);
+    if (lugar) return lugar;
+  }
 
   const directa = await buscar(conCiudad(direccion));
   const enDirecta = NR.elegir(directa ? [directa] : [], direccion, ciudad);
@@ -95,7 +139,11 @@ async function ubicar(direccion) {
   }
   // Un resultado que solo señala la ciudad o el barrio no sirve para repartir.
   const util = directa && !['Locality', 'Postal', 'PostalExt'].includes(directa.tipo) && enCiudad(directa);
-  return util ? { ...directa, dudosa: true } : null;
+  if (util) return { ...directa, dudosa: true };
+  // Con números pero sin dirección exacta, puede ser un sitio con número en el nombre ("Éxito 80").
+  const lugar = await buscarLugar(direccion, ciudad).catch(() => null);
+  if (lugar) return { ...lugar, dudosa: true };
+  return null;
 }
 
 // fin: punto donde hay que terminar cuando no es el mismo de partida.

@@ -24,6 +24,28 @@
     return `${via} ${m[2].trim()} con ${otra} ${m[3].trim()}`;
   }
 
+  // "Cra 70 # 44-20 Éxito Laureles" -> { direccion: 'Cra 70 # 44-20', lugar: 'Éxito Laureles' }.
+  // Devuelve null si la línea no mezcla una dirección con el nombre de un sitio.
+  function separarLugar(linea) {
+    const m = linea.match(
+      /(?<![a-záéíóúñ])(?:calle|cll?|cle|carrera|cra|cr|kra?|k|diagonal|dg|diag|transversal|tv|tr|trans|avenida|av|circular|autopista)\.?\s+[a-záéíóúñ ]*?\d*\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?\s*(?:#|n[°º]\.?|no\.?)?\s*\d+\s?[a-z]?(?:\s?bis)?(?:\s(?:sur|norte|este|oeste))?\s*[-–]\s*\d+[a-z]?(?![a-záéíóúñ\d])/i
+    );
+    if (!m) return null;
+    const lugar = (linea.slice(0, m.index) + ' ' + linea.slice(m.index + m[0].length)).replace(/[,;()\-–·]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return lugar.length >= 3 ? { direccion: m[0].trim(), lugar } : null;
+  }
+
+  // ¿El sitio hallado es el que se nombró? La mayoría de las palabras del nombre deben aparecer en lo hallado
+  // (así "Éxito Laureles" no se confunde con el barrio "Laureles"); un puntaje muy alto también basta.
+  function nombreCoincide(nombre, hallado, puntaje) {
+    const palabras = (t) => sinTildes(t).split(/[^a-z0-9]+/).filter((p) => p.length >= 3 && !['del', 'las', 'los', 'por', 'con'].includes(p));
+    const pedidas = palabras(nombre);
+    const halladas = palabras(hallado);
+    if (!pedidas.length) return false;
+    const aciertos = pedidas.filter((p) => halladas.includes(p)).length;
+    return aciertos * 2 > pedidas.length || puntaje >= 95;
+  }
+
   // Números de la nomenclatura: "Cra 70B # 44-08" -> ['70b', '44', '8']
   function numeros(direccion) {
     return (sinTildes(direccion).match(/\d+(?:[a-z](?![a-z]))?/g) || []).map((x) => x.replace(/^0+(?=\d)/, ''));
@@ -358,7 +380,7 @@
       .replace(/\{(\w+)\}/g, (_, k) => valores[k]);
   }
 
-  const api = { desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);
