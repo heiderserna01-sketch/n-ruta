@@ -226,6 +226,7 @@ const Navegacion = (() => {
   function entregar() {
     marcar(parada, true);
     pintar(false);
+    trazar().then(() => pintar(false));
     const siguiente = pendientes()[0];
     if (!siguiente) {
       decir('Terminaste todas las entregas');

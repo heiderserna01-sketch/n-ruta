@@ -37,7 +37,8 @@ const Salida = (() => {
     aviso.textContent = 'Consultando el tráfico…';
 
     const hechas = ruta.paradas.filter((p) => p.entregada).sort((a, b) => (a.entregadaEn || 0) - (b.entregadaEn || 0));
-    const origen = await ubicacionActual().catch(() => hechas[hechas.length - 1] || ruta.inicio);
+    // Se sale de la dirección de la última entrega; si aún no hay, de donde esté el mensajero.
+    const origen = hechas[hechas.length - 1] || await ubicacionActual().catch(() => ruta.inicio);
     const resto = todas ? [...ruta.paradas.filter((p) => !p.entregada), ...(ruta.regresar ? [ruta.inicio] : [])] : [destino];
     if (mio !== turno) return;
 

@@ -163,9 +163,17 @@ async function matrizYOrden(salida, regresar, fin) {
   return { orden: NR.optimizar(matriz, regresar), aproximada };
 }
 
+// Desde dónde sigue la ruta: la dirección de la última entrega hecha; si no hay ninguna, la salida.
+function origenActual() {
+  const hechas = ruta.paradas.filter((p) => p.entregada).sort((a, b) => (a.entregadaEn || 0) - (b.entregadaEn || 0));
+  return hechas[hechas.length - 1] || ruta.inicio;
+}
+
 // Trazado real por las calles; si el servicio falla, líneas rectas sin tiempos.
 async function trazar() {
-  const puntos = [ruta.inicio, ...ruta.paradas];
+  // Se traza desde la última entrega hecha (o la salida, si aún no hay) y solo con lo pendiente.
+  const pendientes = ruta.paradas.filter((p) => !p.entregada);
+  const puntos = [origenActual(), ...pendientes];
   if (ruta.regresar) puntos.push(ruta.inicio);
   ruta.geometria = puntos.map((p) => [p.lat, p.lng]);
   ruta.segundos = null;
@@ -231,8 +239,8 @@ async function ordenar() {
   let pendientes = ruta.paradas.filter((p) => !p.entregada);
   ruta.aproximada = false;
   if (pendientes.length > 1) {
-    // Tras entregar, el mensajero está donde hizo la última entrega.
-    const origen = entregadas[entregadas.length - 1] || ruta.inicio;
+    // Tras entregar, la ruta sigue desde la dirección de esa entrega.
+    const origen = origenActual();
     const criterio = $('criterio').value;
     if (criterio === 'cerca' || criterio === 'lejos') {
       // Por cercanía al mensajero (línea recta), no encadenada.
@@ -384,9 +392,11 @@ function pintar(encuadrar) {
       datos.append(crear('div', p.hallado, 'hallado'));
       if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
       const acciones = crear('div', '', 'acciones');
-      const alternar = () => {
+      const alternar = async () => {
         const entregando = !p.entregada;
         marcar(p, entregando);
+        pintar(false);
+        await trazar();
         pintar(false);
         // Al entregar, se ofrece de inmediato ir a la siguiente.
         if (entregando && ruta.paradas.some((x) => !x.entregada)) Salida.abrir();
