@@ -342,19 +342,11 @@ function encuadrarEn(m, limites, opciones) {
 
 function marcador(punto, etiqueta, clase) {
   const m = L.marker([punto.lat, punto.lng], {
-    draggable: true,
+    draggable: false, // los pines no se mueven: el orden solo cambia con los números de la lista
     icon: L.divIcon({ className: `pin ${clase}`, html: etiqueta, iconSize: [30, 30] }),
   }).addTo(capa);
   const texto = crear('div', punto.texto || 'Punto de partida');
   m.bindPopup(texto);
-  // Arrastrar el pin corrige la ubicación.
-  m.on('dragend', async () => {
-    const { lat, lng } = m.getLatLng();
-    Object.assign(punto, { lat, lng, dudosa: false, hallado: 'Ajustada a mano' });
-    await trazar();
-    pintar(false);
-    estado('Pin movido. Toca "Reordenar las pendientes" si cambió mucho.');
-  });
 }
 
 function marcar(parada, entregada) {
@@ -447,7 +439,7 @@ function pintar(encuadrar) {
       if (p.nota) datos.append(crear('div', p.nota, 'nota'));
       datos.append(crear('div', p.hallado, 'hallado'));
       if (p.pendiente && !p.entregada) datos.append(crear('div', `Pendiente: ${p.motivo}`, 'aviso'));
-      if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revísala y arrastra el pin', 'aviso'));
+      if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revisa la dirección', 'aviso'));
       const acciones = crear('div', '', 'acciones');
       const alternar = async () => {
         const entregando = !p.entregada;
