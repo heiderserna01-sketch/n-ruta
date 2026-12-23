@@ -262,8 +262,8 @@ const Navegacion = (() => {
     }
   }
 
-  // conVoz: true con voz, false en silencio; sin indicar, queda como estaba.
-  function iniciar(destino, conVoz) {
+  // El audio se enciende y apaga con el botón de la guía; empieza como la persona lo dejó.
+  function iniciar(destino) {
     destino ||= pendientes()[0];
     if (!destino) return;
     if (!navigator.geolocation) return estado('Este navegador no permite ubicación.', true);
@@ -272,7 +272,6 @@ const Navegacion = (() => {
     $('navegacion').hidden = false;
     crearMapa();
     mapa?.invalidateSize();
-    if (typeof conVoz === 'boolean') ponerVoz(conVoz);
     decir('Iniciando ruta');
     mostrarParada();
     mantenerPantalla();
@@ -292,7 +291,7 @@ const Navegacion = (() => {
   function ponerVoz(activa) {
     voz = activa;
     if (!voz) { Nativo.callar(); window.speechSynthesis?.cancel(); }
-    $('nav-voz').textContent = voz ? 'Voz: sí' : 'Voz: no';
+    $('nav-voz').textContent = voz ? 'Audio: sí' : 'Audio: no';
     $('nav-voz').setAttribute('aria-pressed', String(voz));
   }
 
