@@ -78,7 +78,8 @@ const Salida = (() => {
       ...(Turno.abierto() && !Ubicacion.enSegundoPlano() ? [crear('p', 'Con Waze o Google Maps en pantalla, tu ubicación se pausa hasta que vuelvas a N-ruta.', 'ayuda')] : []),
       waze,
       maps,
-      boton('Guía por voz de N-ruta (sin tráfico)', () => { cerrar(); Navegacion.iniciar(destino); }, 'navegar', 'secundario'),
+      boton('Guiado por N-ruta con voz (sin tráfico)', () => { cerrar(); Navegacion.iniciar(destino, true); }, 'navegar', 'secundario'),
+      boton('Guiado por N-ruta en silencio (sin tráfico)', () => { cerrar(); Navegacion.iniciar(destino, false); }, 'navegar', 'secundario'),
       boton('Cancelar', cerrar, null, 'secundario'),
     );
     $('salida').hidden = false;

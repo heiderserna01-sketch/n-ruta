@@ -262,7 +262,8 @@ const Navegacion = (() => {
     }
   }
 
-  function iniciar(destino) {
+  // conVoz: true con voz, false en silencio; sin indicar, queda como estaba.
+  function iniciar(destino, conVoz) {
     destino ||= pendientes()[0];
     if (!destino) return;
     if (!navigator.geolocation) return estado('Este navegador no permite ubicación.', true);
@@ -271,6 +272,7 @@ const Navegacion = (() => {
     $('navegacion').hidden = false;
     crearMapa();
     mapa?.invalidateSize();
+    if (typeof conVoz === 'boolean') ponerVoz(conVoz);
     decir('Iniciando ruta');
     mostrarParada();
     mantenerPantalla();
@@ -285,6 +287,13 @@ const Navegacion = (() => {
       (e) => indicar(e.code === 1 ? 'Activa el permiso de ubicación para guiarte.' : 'Sin señal de GPS…', null, 0),
       { enableHighAccuracy: true, maximumAge: 1000 },
     );
+  }
+
+  function ponerVoz(activa) {
+    voz = activa;
+    if (!voz) { Nativo.callar(); window.speechSynthesis?.cancel(); }
+    $('nav-voz').textContent = voz ? 'Voz: sí' : 'Voz: no';
+    $('nav-voz').setAttribute('aria-pressed', String(voz));
   }
 
   function salir() {
@@ -338,12 +347,7 @@ const Navegacion = (() => {
     parada = lista[(lista.indexOf(parada) + 1) % lista.length];
     mostrarParada();
   };
-  $('nav-voz').onclick = () => {
-    voz = !voz;
-    if (!voz) { Nativo.callar(); window.speechSynthesis?.cancel(); }
-    $('nav-voz').textContent = voz ? 'Voz: sí' : 'Voz: no';
-    $('nav-voz').setAttribute('aria-pressed', String(voz));
-  };
+  $('nav-voz').onclick = () => ponerVoz(!voz);
   $('nav-centrar').onclick = () => {
     siguiendo = true;
     $('nav-centrar').hidden = true;
