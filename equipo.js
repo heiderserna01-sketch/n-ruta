@@ -112,6 +112,7 @@ const Equipo = (() => {
       }).bindTooltip(nombre, { permanent: true, direction: 'top', offset: [0, -16] }).addTo(capa);
       puntos.push([m.lat, m.lng]);
     }
+    RutasVivas.dibujar(capa, visibles, puntos); // salida (A), paradas y siguiente entrega (B) de cada uno
     if (puntos.length && !encuadrado) {
       encuadrarEn(mapa, L.latLngBounds(puntos), { maxZoom: 15 });
       encuadrado = true;
@@ -152,6 +153,7 @@ const Equipo = (() => {
     // Respaldo por si se corta el tiempo real; también actualiza los "sin señal".
     setInterval(() => { if (!$('vista-equipo').hidden && !document.hidden) cargar(); }, 15000);
     $('filtro-zona').onchange = () => { encuadrado = false; pintarEquipo(); };
+    RutasVivas.alCambiar(() => { if (!$('vista-equipo').hidden) pintarEquipo(); });
     formulario('form-mensajero', async (datos, form) => {
       await pedir('POST', '/api/mensajeros', datos);
       form.reset();

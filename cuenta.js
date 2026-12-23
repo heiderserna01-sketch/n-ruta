@@ -217,9 +217,10 @@ function entrar(usuario) {
   );
   $('cerrar-sesion').onclick = cerrarSesion;
   $('cuenta-quien').textContent = $('quien').textContent;
+  RutaViva.iniciar(usuario);
   if (usuario.rol === 'mensajero') Turno.iniciar(usuario);
   if (usuario.rol !== 'admin') cargarRuta(usuario);
-  if (usuario.rol === 'admin') { Equipo.iniciar(); Tablero.iniciar(); }
+  if (usuario.rol === 'admin') { Equipo.iniciar(); Tablero.iniciar(); RutasVivas.iniciar(); }
   if (usuario.rol === 'independiente') Progreso.iniciar();
   Animo.iniciar(usuario);
   Historial.iniciar(usuario);

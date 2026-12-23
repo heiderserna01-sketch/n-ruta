@@ -6,6 +6,7 @@ const Tablero = (() => {
   let modo = 'resumen';
   let elegido = '';
   let entregas = [];
+  let ultimosEnTurno = [];
   let sinEntregar = []; // pedidos que los mensajeros dejaron como pendientes en el periodo
   let equipo = [];
   let ofertas = [];
@@ -98,6 +99,7 @@ const Tablero = (() => {
 
   function pintarMapa(enTurno) {
     if (!window.L) return;
+    ultimosEnTurno = enTurno;
     if (!mapa) {
       mapa = L.map('mapa-mando', { attributionControl: false }).setView([4.6, -74.1], 6);
       L.control.attribution({ position: 'bottomright' }).addTo(mapa);
@@ -114,6 +116,7 @@ const Tablero = (() => {
       }).bindTooltip(crear('span', m.nombre), { permanent: true, direction: 'top', offset: [0, -16] }).addTo(capa);
       puntos.push([m.lat, m.lng]);
     }
+    RutasVivas.dibujar(capa, equipo, puntos); // salida (A), paradas y siguiente entrega (B) de cada mensajero
     if (puntos.length && !encuadrado) {
       mapa.fitBounds(puntos, { maxZoom: 15, padding: [50, 50] });
       encuadrado = true;
@@ -334,6 +337,7 @@ const Tablero = (() => {
       b.onclick = () => { dias = Number(b.dataset.dias); pintarTablero(); cargar(); };
     }
     const visible = () => !$('vista-tablero').hidden && !document.hidden;
+    RutasVivas.alCambiar(() => { if (visible() && modo === 'resumen') pintarMapa(ultimosEnTurno); });
     sb.channel('entregas')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'entregas' }, () => { if (visible()) cargar(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pendientes' }, () => { if (visible()) cargar(); })

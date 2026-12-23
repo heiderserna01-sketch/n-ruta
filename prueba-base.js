@@ -202,6 +202,28 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await como(LIBRE, 'delete from public.pendientes');
   assert.strictEqual((await admin('select * from public.pendientes')).length, 1); // pasado un día ya no se borra
 
+  // Ruta activa: el mensajero publica la suya y el administrador de su empresa la ve; nadie más.
+  const publicar = (u, empresa, paradas = "'[{\"lat\":6,\"lng\":-75,\"texto\":\"x\",\"estado\":\"pendiente\"}]'") => `insert into public.ruta_activa (empresa_id, inicio, paradas, geometria)
+    values (${empresa}, '{"lat":6,"lng":-75,"texto":"A"}', ${paradas}, '[[6,-75],[6.1,-75.1]]')
+    on conflict (usuario_id) do update set inicio = excluded.inicio, paradas = excluded.paradas, geometria = excluded.geometria, actualizada = now()`;
+  await como(MOTO, publicar(MOTO, 1));
+  await como(MOTO, publicar(MOTO, 1)); // volver a publicar la actualiza, no duplica
+  assert.strictEqual((await admin('select * from public.ruta_activa')).length, 1);
+  await falla(MOTO2, publicar(MOTO2, 2), /row-level security/); // no puede usar otra empresa
+  await falla(LIBRE, publicar(LIBRE, 'null'), /row-level security|null value/); // el independiente no publica
+  await falla(JEFE, publicar(JEFE, 1), /row-level security/); // el administrador tampoco
+  await falla(MOTO, publicar(MOTO, 1, "'{\"a\":1}'"), /check/); // paradas debe ser una lista
+  assert.strictEqual((await como(JEFE, 'select * from public.ruta_activa')).length, 1); // el admin la ve
+  assert.strictEqual((await como(MOTO, 'select * from public.ruta_activa')).length, 1);
+  assert.strictEqual((await como(MOTO2, 'select * from public.ruta_activa')).length, 0); // un compañero no
+  assert.strictEqual((await como(OTRO, 'select * from public.ruta_activa')).length, 0);  // otra empresa no
+  assert.strictEqual((await como(LIBRE, 'select * from public.ruta_activa')).length, 0);
+  await falla(MOTO, `update public.ruta_activa set usuario_id = '${MOTO2}'`, /permission denied/); // no se cambia de dueño
+  await como(JEFE, 'delete from public.ruta_activa'); // el admin no borra nada
+  assert.strictEqual((await admin('select * from public.ruta_activa')).length, 1);
+  await como(MOTO, 'delete from public.ruta_activa'); // el mensajero la cierra al terminar
+  assert.strictEqual((await admin('select * from public.ruta_activa')).length, 0);
+
   // Super admin: ve todas las cuentas, pero solo si la base se lo otorgó.
   const SUPER = U(6);
   await db.exec(`insert into auth.users values ('${SUPER}');
@@ -229,8 +251,10 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('turnos.sql'))));
   await db.exec(leer('reversas', 'superadmin.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('superadmin.sql'))));
+  await db.exec(leer('reversas', 'ruta_activa.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('ruta_activa.sql'))));
   await db.exec(leer('reversas', 'pendientes.sql'));
-  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('pendientes.sql'))));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('_pendientes.sql'))));
   await db.exec(leer('reversas', 'progreso.sql'));
   await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('progreso_independiente.sql'))));
 

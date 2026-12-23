@@ -162,6 +162,19 @@ async function pedir(metodo, url, datos = {}) {
     }
     case 'DELETE pendientes :id':
       return resultado(sb.from('pendientes').delete().eq('clave', id));
+    case 'GET ruta-activa':
+      return resultado(sb.from('ruta_activa').select('*'));
+    case 'PUT ruta-activa': {
+      const yo = await miPerfil();
+      const { error } = await sb.from('ruta_activa').upsert(
+        { empresa_id: yo.empresa_id, ...datos, actualizada: new Date().toISOString() }, { onConflict: 'usuario_id' });
+      if (error) throw fallo(error);
+      return;
+    }
+    case 'DELETE ruta-activa': {
+      const yo = await miPerfil();
+      return resultado(sb.from('ruta_activa').delete().eq('usuario_id', yo.id));
+    }
     case 'POST rutas': {
       const { error } = await sb.from('rutas').insert(datos);
       if (error && error.code !== '23505') throw fallo(error); // ya estaba registrada

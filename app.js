@@ -244,20 +244,11 @@ async function crearRuta() {
     }
   }
 
-  let inicio = null;
-  const partida = $('partida').value.trim();
-  if (partida === MI_UBICACION) {
-    // Se pide de nuevo cada vez: una ubicación guardada puede ser de ayer.
-    estado('Buscando tu ubicación…');
-    inicio = await ubicacionActual().catch(() => null);
-    if (!inicio) return estado('No pude obtener tu ubicación. Actívala o escribe la dirección de salida.', true);
-  } else if (partida) {
-    const punto = await ubicar(partida).catch(() => null);
-    if (!punto) return estado('No encontré el punto de partida. Revísalo o usa tu ubicación.', true);
-    inicio = { ...punto, texto: partida };
-  }
-  if (!inicio && paradas.length) inicio = { ...paradas.shift() };
-  if (!inicio) return estado('No pude ubicar ninguna dirección. Revisa las direcciones y la conexión.', true);
+  // La ruta siempre sale de donde está el mensajero ahora (el punto A que ve también su administrador).
+  estado('Buscando tu ubicación…');
+  const inicio = await ubicacionActual().catch(() => null);
+  if (!inicio) return estado('No pude obtener tu ubicación. Actívala en el celular para crear la ruta.', true);
+  if (!paradas.length) return estado('No pude ubicar ninguna dirección. Revisa las direcciones y la conexión.', true);
 
   ruta = { inicio, paradas, regresar: $('regresar').checked, fallidas, aproximada: false, clave: crypto.randomUUID?.() || null };
   await ordenar();
@@ -387,6 +378,7 @@ function mover(i, salto) {
 
 function pintar(encuadrar) {
   guardar();
+  RutaViva.publicar(); // el administrador ve la ruta en su mapa
   Salida.cerrar();
   $('resultado').hidden = !ruta;
   if (mapa) capa.clearLayers();
@@ -531,18 +523,6 @@ function ubicacionActual() {
     );
   });
 }
-
-$('gps').onclick = async () => {
-  estado('Buscando tu ubicación…');
-  try {
-    await ubicacionActual();
-    $('partida').value = MI_UBICACION;
-    guardar();
-    estado('Se usará tu ubicación al crear la ruta.');
-  } catch {
-    estado('No pude obtener tu ubicación. Escribe la dirección de salida.', true);
-  }
-};
 
 $('limpiar').onclick = () => {
   if (!confirm('¿Borrar las direcciones y la ruta actual?')) return;
