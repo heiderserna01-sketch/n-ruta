@@ -45,6 +45,19 @@
     return lugar.length >= 3 ? { direccion: m[0].trim(), lugar } : null;
   }
 
+  // Municipio donde quedó el punto, si es otro distinto al escrito; null si es el mismo o no se sabe.
+  function otroMunicipio(hallado, ciudad) {
+    const a = municipioEn(hallado || '');
+    const b = municipioEn(ciudad || '');
+    return a && b && a !== b ? a : null;
+  }
+
+  // Primer celular colombiano escrito en la nota ("llamar 300 123 4567"); null si no hay.
+  function telefonoEn(nota) {
+    const m = (nota || '').match(/(?<!\d)3(?:[ .-]?\d){9}(?!\d)/);
+    return m ? m[0].replace(/\D/g, '') : null;
+  }
+
   // ¿El sitio hallado es el que se nombró? La mayoría de las palabras del nombre deben aparecer en lo hallado
   // (así "Éxito Laureles" no se confunde con el barrio "Laureles"); un puntaje muy alto también basta.
   function nombreCoincide(nombre, hallado, puntaje) {
@@ -341,7 +354,8 @@
   const HUECO = 90 * 60000; // más de 90 minutos sin entregar = otra salida a trabajar
 
   // Indicadores del independiente. entregas: [{ entregada_en, ruta_clave }]; rutas: [{ clave, creada_en, paradas, metros }].
-  function desempeno(entregas, rutas, ahora = Date.now()) {
+  function desempeno(entregas, rutas, ahora = Date.now(), pendientes = []) {
+    const conPendientes = new Set(pendientes.map((p) => p.ruta_clave).filter(Boolean));
     const tiempos = entregas.map((e) => Date.parse(e.entregada_en)).sort((a, b) => a - b);
 
     // Salidas: entregas seguidas sin pausas largas. El ritmo se mide solo entre entregas de una misma salida.
@@ -382,6 +396,7 @@
       const lista = hechasPor.get(r.clave) || [];
       const cumplidas = Math.min(lista.length, r.paradas);
       const completa = cumplidas >= r.paradas;
+      if (!lista.length && !conPendientes.has(r.clave)) continue;
       if (!completa && diaDe(Date.parse(r.creada_en)) >= hoy) continue;
       planeadas += r.paradas;
       hechas += cumplidas;
@@ -437,7 +452,7 @@
       .replace(/\{(\w+)\}/g, (_, k) => valores[k]);
   }
 
-  const api = { ordenCercania, horaBogota, desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
+  const api = { otroMunicipio, telefonoEn, ordenCercania, horaBogota, desempeno, mensajeAnimo, errorClave, estadoTurno, regresoA, instruccion,progreso, coincide, elegir, sinTildes, cruce, municipioEn, esDelValle, dentroValle, VALLE, separarLugar, nombreCoincide, coordenadas, separarDirecciones, haversine, costoRuta, optimizar, enlacesMaps };
   if (typeof module !== 'undefined') module.exports = api;
   else root.NR = api;
 })(this);

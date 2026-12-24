@@ -138,9 +138,9 @@ const Progreso = (() => {
       const enActual = (campo) => (x) => new Date(x[campo]) >= inicio;
       const ahora = Date.now();
       datos = {
-        actual: NR.desempeno(e.filter(enActual('entregada_en')), r.filter(enActual('creada_en')), ahora),
+        actual: NR.desempeno(e.filter(enActual('entregada_en')), r.filter(enActual('creada_en')), ahora, pe),
         pendientes: pe.filter(enActual('creada_en')),
-        previo: NR.desempeno(e.filter((x) => !enActual('entregada_en')(x)), r.filter((x) => !enActual('creada_en')(x)), ahora),
+        previo: NR.desempeno(e.filter((x) => !enActual('entregada_en')(x)), r.filter((x) => !enActual('creada_en')(x)), ahora, pe),
       };
       $('progreso-estado').textContent = '';
       pintar();

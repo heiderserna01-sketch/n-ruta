@@ -121,6 +121,9 @@ async function ubicarConLugar({ direccion, lugar }) {
     .filter((c) => TIPOS_LUGAR.includes(c.tipo) && c.puntaje >= 60 && NR.haversine(base, c) <= radio && NR.nombreCoincide(lugar, c.hallado, c.puntaje))
     .sort((a, b) => b.puntaje - a.puntaje)[0];
   if (!cerca) {
+    // Solo se halló la calle y la línea nombra el barrio: se busca esa calle dentro del barrio.
+    const enBarrio = base.tipo === 'StreetName' ? await calleEnBarrio(direccion, lugar, base).catch(() => null) : null;
+    if (enBarrio) return enBarrio;
     // La dirección quedó aproximada: si el nombre aparece en la ciudad, es mejor pista que una esquina.
     const solo = base.dudosa ? await buscarLugar(lugar, ciudadDe()).catch(() => null) : null;
     const ciudad = NR.sinTildes(ciudadDe());
@@ -128,6 +131,20 @@ async function ubicarConLugar({ direccion, lugar }) {
     return solo && (fueraDeCiudad || NR.haversine(base, solo) <= 3000) ? { ...solo, dudosa: true } : base;
   }
   return { ...cerca, hallado: `${cerca.hallado} · ${direccion}`, dudosa: false };
+}
+
+// La misma calle pasa por media ciudad: se toma el tramo más cercano al barrio nombrado.
+async function calleEnBarrio(direccion, lugar, base) {
+  const ciudad = ciudadDe();
+  const barrio = (await buscarTodas(ciudad ? `${lugar}, ${ciudad}` : lugar, { maxLocations: '4' }))
+    .find((c) => c.tipo === 'Locality' && NR.nombreCoincide(lugar, c.hallado, c.puntaje));
+  if (!barrio || NR.haversine(base, barrio) <= 1200) return null;
+  const g = 0.012;
+  const extra = { location: `${barrio.lng},${barrio.lat}`, searchExtent: `${barrio.lng - g},${barrio.lat - g},${barrio.lng + g},${barrio.lat + g}`, maxLocations: '8' };
+  const calle = (await buscarTodas(direccion, extra))
+    .filter((c) => ['StreetName', 'StreetInt', 'StreetAddress', 'PointAddress'].includes(c.tipo) && NR.haversine(barrio, c) <= 1500)
+    .sort((a, b) => NR.haversine(barrio, a) - NR.haversine(barrio, b))[0];
+  return calle ? { ...calle, dudosa: true } : null;
 }
 
 async function ubicar(direccion) {
@@ -162,13 +179,16 @@ async function ubicarEn(direccion) {
 
   const zona = await zonaDe(ciudad);
   const vecina = zona && NR.elegir(await buscarTodas(direccion, zona), direccion, ciudad);
-  if (vecina || enDirecta) return vecina || enDirecta;
+  const exacta = vecina || enDirecta;
+  // La placa exacta en otro municipio ("Carrera 52 # 73-50" en Itagüí) no le gana a la esquina en la ciudad escrita.
+  if (exacta && (!exacta.dudosa || enCiudad(exacta))) return exacta;
 
   const interseccion = NR.cruce(direccion);
   if (interseccion) {
-    const r = await buscar(conCiudad(interseccion));
+    const r = await buscar(conCiudad(interseccion)).catch(() => null);
     if (r && r.tipo === 'StreetInt' && enCiudad(r) && /\d/.test(r.hallado.split(',')[0])) return { ...r, dudosa: true };
   }
+  if (exacta) return exacta;
   // Un resultado que solo señala la ciudad o el barrio no sirve para repartir.
   const util = directa && !['Locality', 'Postal', 'PostalExt'].includes(directa.tipo) && enCiudad(directa);
   if (util) return { ...directa, dudosa: true };
@@ -247,7 +267,16 @@ async function crearRuta() {
 
   // La ruta siempre sale de donde está el mensajero ahora (el punto A que ve también su administrador).
   estado('Buscando tu ubicación…');
-  const inicio = await ubicacionActual().catch(() => null);
+  let inicio = await ubicacionActual().catch(() => null);
+  if (!inicio && ROL === 'independiente') {
+    const escrito = $('partida').value.trim();
+    const punto = escrito ? await ubicar(escrito).catch(() => null) : null;
+    if (punto) inicio = { ...punto, texto: escrito };
+    else {
+      $('partida-manual').hidden = false;
+      return estado(escrito ? 'No encontré ese punto de partida. Escríbelo de otra forma.' : 'No pude obtener tu ubicación. Escribe desde dónde sales y toca Crear ruta.', true);
+    }
+  }
   if (!inicio) return estado('No pude obtener tu ubicación. Actívala en el celular para crear la ruta.', true);
   if (!paradas.length) return estado('No pude ubicar ninguna dirección. Revisa las direcciones y la conexión.', true);
 
@@ -444,7 +473,13 @@ function pintar(encuadrar) {
       if (p.nota) datos.append(crear('div', p.nota, 'nota'));
       datos.append(crear('div', p.hallado, 'hallado'));
       if (p.pendiente && !p.entregada) datos.append(crear('div', `Pendiente: ${p.motivo}`, 'aviso'));
-      if (p.dudosa) datos.append(crear('div', 'Ubicación aproximada: revisa la dirección', 'aviso'));
+      if (p.dudosa) {
+        const otra = NR.otroMunicipio(p.municipio, $('ciudad').value);
+        const motivo = otra ? `Quedó en ${otra}, no en ${$('ciudad').value.trim()}: revisa la dirección`
+          : p.tipo === 'StreetName' ? 'Solo encontré la calle, no el número: el punto puede estar lejos'
+          : 'Ubicación aproximada: revisa la dirección';
+        datos.append(crear('div', motivo, 'aviso'));
+      }
       const acciones = crear('div', '', 'acciones');
       const alternar = async () => {
         const entregando = !p.entregada;
@@ -470,6 +505,9 @@ function pintar(encuadrar) {
         await trazar();
         pintar(false);
       };
+      const celular = NR.telefonoEn(p.nota);
+      const llamar = celular && !p.entregada ? enlace('Llamar', `tel:${celular}`) : null;
+      llamar?.removeAttribute('target');
       const waze = enlace('Waze', `https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`);
       const maps = enlace('Maps', `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`);
       acciones.append(
@@ -477,6 +515,7 @@ function pintar(encuadrar) {
         ...(p.entregada ? [] : p.pendiente
           ? [boton('Reintentar', reintentar, 'actualizar')]
           : [boton('Pendiente', dejarPendiente, 'aviso', 'dejar-pendiente'), boton('Guiar', () => Salida.abrir(p), 'navegar')]),
+        ...(llamar ? [llamar] : []),
         waze,
         maps,
         ...(ROL === 'independiente' && !p.entregada ? [boton('Eliminar', () => eliminarParada(p), 'cerrar', 'eliminar')] : []),

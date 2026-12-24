@@ -152,7 +152,9 @@
         </div>
 
         <p class="ayuda salida-fija"><svg class="icono" aria-hidden="true"><use href="#i-gps"/></svg>Sales desde tu ubicación actual: se toma sola al crear la ruta.</p>
-        <input id="partida" type="hidden">
+        <label id="partida-manual" hidden>Sales desde
+          <input id="partida" placeholder="Dirección o sitio de salida" autocomplete="off">
+        </label>
 
         <label>Direcciones (una por línea)
           <textarea id="direcciones" rows="7" placeholder="Carrera 43A # 1-50&#10;Calle 10 # 43E-31&#10;Calle 33 # 74-20 / Apto 301, llamar al llegar"></textarea>

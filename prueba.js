@@ -92,6 +92,26 @@ for (const buena of ['Clave-de-prueba-9', 'abcd1234', '13579246', '12341234', '1
   assert.strictEqual(NR.desempeno([e(en(20, 9))], [], ahora).racha, 0);
 }
 
+// Rutas sin nada marcado no bajan la efectividad; las que quedaron con pendientes sí cuentan.
+{
+  const en = (d, h) => new Date(2026, 11, d, h).toISOString();
+  const ahora = new Date(2026, 11, 24, 18).getTime();
+  const rutas = ['A', 'B', 'C'].map((clave, i) => ({ clave, creada_en: en(21 + i, 8), paradas: 2, metros: 1000 }));
+  const entregas = [{ entregada_en: en(21, 9), ruta_clave: 'A' }, { entregada_en: en(21, 10), ruta_clave: 'A' }];
+  assert.strictEqual(NR.desempeno(entregas, rutas, ahora).efectividad, 1);
+  assert.strictEqual(NR.desempeno(entregas, rutas, ahora, [{ ruta_clave: 'C' }]).efectividad, 0.5);
+}
+
+// Municipio distinto al escrito y celular en la nota.
+assert.strictEqual(NR.otroMunicipio('Itagüí', 'Medellín'), 'Itagüí');
+assert.strictEqual(NR.otroMunicipio('Medellín', 'medellin'), null);
+assert.strictEqual(NR.otroMunicipio('Aranjuez', 'Medellín'), null);
+assert.strictEqual(NR.otroMunicipio('Itagüí', ''), null);
+assert.strictEqual(NR.telefonoEn('Apto 301, llamar 300 123 45 67'), '3001234567');
+assert.strictEqual(NR.telefonoEn('Apto 301, llamar 300 123 4567'), '3001234567');
+assert.strictEqual(NR.telefonoEn('guía 13001234567'), null);
+assert.strictEqual(NR.telefonoEn(undefined), null);
+
 // Mensajes de ánimo: salen en momentos concretos y con cifras ciertas.
 {
   const m = (evento, hechas, total) => NR.mensajeAnimo(evento, { nombre: 'Ana Pérez', hechas, total }, () => 0);

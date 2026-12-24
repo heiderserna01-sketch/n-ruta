@@ -215,7 +215,8 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 .dato-fila { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--borde); font-size: .9rem; }
 .dato-fila:last-child { border-bottom: 0; }
 .dato-fila span { color: var(--tenue); }
-.dato-fila b { text-align: right; text-transform: capitalize; }
+.dato-fila b { text-align: right; }
+.dato-fila b::first-letter { text-transform: uppercase; }
 .ruta-resumen { display: grid; grid-template-columns: 1fr 90px; align-items: center; gap: 12px; padding: 8px 0; }
 .ruta-resumen progress { width: 100%; margin: 0; }
 #animo { position: fixed; z-index: 2000; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(460px, calc(100% - 24px)); padding: 12px 14px; border: 1px solid var(--realce); border-radius: 16px; background: var(--superficie); box-shadow: var(--sombra); font-weight: 600; }

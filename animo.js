@@ -17,6 +17,9 @@ const Animo = (() => {
     const caja = $('animo');
     ultimo = Date.now();
     caja.replaceChildren(crear('span', texto), boton('', () => { caja.hidden = true; }, 'cerrar', 'cerrar-animo', 'Cerrar mensaje'));
+    // Durante el guiado sale debajo de la indicación de giro, para no taparla.
+    const guia = $('navegacion').hidden ? null : document.querySelector('.nav-guia');
+    caja.style.top = guia ? `${guia.getBoundingClientRect().bottom + 8}px` : '';
     caja.hidden = false;
     clearTimeout(reloj);
     reloj = setTimeout(() => { caja.hidden = true; }, VISIBLE);
