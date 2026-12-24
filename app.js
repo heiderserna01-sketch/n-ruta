@@ -269,8 +269,9 @@ async function crearRuta() {
   estado('Buscando tu ubicación…');
   let inicio = await ubicacionActual().catch(() => null);
   const sinGps = !inicio && ROL === 'independiente';
-  $('partida-manual').hidden = !sinGps;
-  $('salida-fija').hidden = sinGps;
+  // Con la página anterior en la caché del navegador estos elementos pueden no estar.
+  if ($('partida-manual')) $('partida-manual').hidden = !sinGps;
+  if ($('salida-fija')) $('salida-fija').hidden = sinGps;
   if (sinGps) {
     const escrito = $('partida').value.trim();
     const punto = escrito ? await ubicar(escrito).catch(() => null) : null;

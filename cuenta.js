@@ -217,7 +217,7 @@ function entrar(usuario) {
   );
   $('cerrar-sesion').onclick = cerrarSesion;
   $('cuenta-quien').textContent = $('quien').textContent;
-  $('form-borrar').hidden = usuario.rol !== 'independiente';
+  if ($('form-borrar')) $('form-borrar').hidden = usuario.rol !== 'independiente';
   RutaViva.iniciar(usuario);
   if (usuario.rol === 'mensajero') Turno.iniciar(usuario);
   if (usuario.rol !== 'admin') cargarRuta(usuario);
@@ -348,7 +348,8 @@ formulario('form-clave', async (datos, form) => {
   form.querySelector('[role=alert]').textContent = 'Contraseña actualizada ✅';
 });
 
-formulario('form-borrar', async (datos) => {
+// La página guardada por el navegador puede ser la anterior y no traer todavía este formulario.
+if ($('form-borrar')) formulario('form-borrar', async (datos) => {
   if (!confirm('¿Borrar tu cuenta y todo tu historial? No se puede deshacer.')) return;
   const { id } = Sesion.usuario();
   await pedir('POST', '/api/eliminar-cuenta', datos);
