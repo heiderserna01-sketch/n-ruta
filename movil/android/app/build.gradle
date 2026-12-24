@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId "co.nruta.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 18
+        versionCode 19
         versionName "0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
