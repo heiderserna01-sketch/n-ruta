@@ -87,6 +87,10 @@ async function pedir(metodo, url, datos = {}) {
     }
     case 'POST entrar':
       return entrarCon(datos.correo, datos.clave);
+    case 'POST eliminar-cuenta':
+      await funcion({ accion: 'eliminar-cuenta', clave: datos.clave });
+      await sb.auth.signOut({ scope: 'local' }); // la cuenta ya no existe: solo se olvida la sesión de este equipo
+      return;
     case 'POST salir':
       return sb.auth.signOut();
     case 'GET yo': {

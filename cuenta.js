@@ -217,6 +217,7 @@ function entrar(usuario) {
   );
   $('cerrar-sesion').onclick = cerrarSesion;
   $('cuenta-quien').textContent = $('quien').textContent;
+  $('form-borrar').hidden = usuario.rol !== 'independiente';
   RutaViva.iniciar(usuario);
   if (usuario.rol === 'mensajero') Turno.iniciar(usuario);
   if (usuario.rol !== 'admin') cargarRuta(usuario);
@@ -345,6 +346,14 @@ formulario('form-clave', async (datos, form) => {
   await pedir('POST', '/api/clave', datos);
   form.reset();
   form.querySelector('[role=alert]').textContent = 'Contraseña actualizada ✅';
+});
+
+formulario('form-borrar', async (datos) => {
+  if (!confirm('¿Borrar tu cuenta y todo tu historial? No se puede deshacer.')) return;
+  const { id } = Sesion.usuario();
+  await pedir('POST', '/api/eliminar-cuenta', datos);
+  try { localStorage.removeItem(`n-ruta:${id}`); } catch { /* sin almacenamiento */ }
+  location.reload();
 });
 
 // Con el enlace del correo no se entra directo: primero se elige la contraseña nueva.

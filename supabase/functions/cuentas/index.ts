@@ -180,6 +180,25 @@ async function jefeDe(req: Request) {
   return yo;
 }
 
+// Solo el independiente borra su propia cuenta: la de un mensajero es de su empresa y la de una empresa arrastra a su equipo.
+// Las tablas borran en cascada el perfil, las rutas, las entregas, los pendientes y las postulaciones.
+async function eliminarCuenta(req: Request, d: Record<string, unknown>) {
+  const token = req.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
+  const { data } = await admin.auth.getUser(token);
+  exigir(data.user, 'Inicia sesión.', 401);
+  const { data: yo } = await admin.from('perfiles').select('rol').eq('id', data.user.id).single();
+  exigir(yo?.rol === 'independiente', 'Esta cuenta no se puede borrar desde la app.', 403);
+  exigir(typeof d.clave === 'string' && d.clave, 'Escribe tu contraseña.');
+  // Cliente aparte: iniciar sesión cambiaría las credenciales del cliente de administración.
+  const verificador = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await verificador.auth.signInWithPassword({ email: data.user.email!, password: d.clave });
+  exigir(!error, 'La contraseña no es correcta.', 403);
+  const r = await admin.auth.admin.deleteUser(data.user.id);
+  if (r.error) throw r.error;
+}
+
 async function editar(yo: { empresa_id: number }, d: Record<string, unknown>) {
   const { data: m } = await admin.from('perfiles').select('id')
     .eq('id', texto(d.id, 'mensajero')).eq('empresa_id', yo.empresa_id).eq('rol', 'mensajero').maybeSingle();
@@ -212,6 +231,7 @@ Deno.serve(async (req) => {
     const d = await req.json();
     if (d.accion === 'registro') await registrar(d);
     else if (d.accion === 'recuperar') await recuperar(d);
+    else if (d.accion === 'eliminar-cuenta') await eliminarCuenta(req, d);
     else if (d.accion === 'crear-mensajero') {
       const yo = await jefeDe(req);
       await crearUsuario(d, 'mensajero', yo.empresa_id, yo.ciudad);

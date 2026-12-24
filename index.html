@@ -151,7 +151,7 @@
           </label>
         </div>
 
-        <p class="ayuda salida-fija"><svg class="icono" aria-hidden="true"><use href="#i-gps"/></svg>Sales desde tu ubicación actual: se toma sola al crear la ruta.</p>
+        <p class="ayuda salida-fija" id="salida-fija"><svg class="icono" aria-hidden="true"><use href="#i-gps"/></svg>Sales desde tu ubicación actual: se toma sola al crear la ruta.</p>
         <label id="partida-manual" hidden>Sales desde
           <input id="partida" placeholder="Dirección o sitio de salida" autocomplete="off">
         </label>
@@ -314,6 +314,13 @@
       <label>Actual <input name="actual" type="password" required autocomplete="current-password"></label>
       <label>Nueva (mínimo 8) <input name="nueva" type="password" minlength="8" required autocomplete="new-password"></label>
       <button>Guardar</button>
+      <p class="error" role="alert"></p>
+    </form>
+    <form id="form-borrar" class="tarjeta" hidden>
+      <h2>Borrar mi cuenta</h2>
+      <p class="ayuda">Se borran tu perfil, tus rutas, tus entregas y tus postulaciones. No se puede deshacer.</p>
+      <label>Tu contraseña <input name="clave" type="password" required autocomplete="current-password"></label>
+      <button class="secundario">Borrar mi cuenta</button>
       <p class="error" role="alert"></p>
     </form>
   </main>

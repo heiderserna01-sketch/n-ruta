@@ -268,12 +268,14 @@ async function crearRuta() {
   // La ruta siempre sale de donde está el mensajero ahora (el punto A que ve también su administrador).
   estado('Buscando tu ubicación…');
   let inicio = await ubicacionActual().catch(() => null);
-  if (!inicio && ROL === 'independiente') {
+  const sinGps = !inicio && ROL === 'independiente';
+  $('partida-manual').hidden = !sinGps;
+  $('salida-fija').hidden = sinGps;
+  if (sinGps) {
     const escrito = $('partida').value.trim();
     const punto = escrito ? await ubicar(escrito).catch(() => null) : null;
     if (punto) inicio = { ...punto, texto: escrito };
     else {
-      $('partida-manual').hidden = false;
       return estado(escrito ? 'No encontré ese punto de partida. Escríbelo de otra forma.' : 'No pude obtener tu ubicación. Escribe desde dónde sales y toca Crear ruta.', true);
     }
   }

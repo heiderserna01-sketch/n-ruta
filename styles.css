@@ -338,6 +338,7 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 .dialogo-pendiente h3 { margin: 0 0 4px; }
 .dialogo-pendiente button, .dialogo-pendiente input { margin: 6px 0 0; }
 .salida-fija { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-weight: 600; }
+.salida-fija[hidden] { display: none; }
 .salida-fija .icono { width: 18px; height: 18px; flex: none; color: var(--realce); }
 
 /* Rutas activas en el mapa del administrador */
