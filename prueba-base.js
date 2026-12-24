@@ -12,7 +12,7 @@ const migraciones = fs.readdirSync(path.join(__dirname, 'supabase', 'migrations'
 const BASE = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, created_at timestamptz not null default now());
 create function auth.uid() returns uuid language sql stable as
 $$ select nullif(current_setting('prueba.uid', true), '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated, service_role;
@@ -235,6 +235,32 @@ const [JEFE, MOTO, MOTO2, OTRO, LIBRE] = [U(1), U(2), U(3), U(4), U(5)];
   assert.strictEqual((await como(LIBRE, 'select * from public.superadmins')).length, 0);
   await falla(LIBRE, `insert into public.superadmins values ('${LIBRE}')`, /permission denied/); // nadie se lo da solo
   await falla(SUPER, `insert into public.superadmins values ('${LIBRE}')`, /permission denied/);
+  // Gestión: estadísticas y mapa en vivo solo para el super admin.
+  const cifras = (await como(SUPER, 'select public.estadisticas_plataforma() as r'))[0].r;
+  assert.strictEqual(cifras.dias.length, 30);
+  assert.strictEqual(cifras.dias[29].registros, 6);
+  if (!(await admin(`select 1 from public.turnos where usuario_id = '${MOTO}' and fin is null`)).length) await como(MOTO, turno('ingreso'));
+  await como(MOTO, posicion(MOTO));
+  const vivos = (await como(SUPER, 'select public.en_vivo() as r'))[0].r;
+  assert.deepStrictEqual(vivos.map((v) => v.nombre), ['moto']);
+  for (const quien of [JEFE, MOTO, OTRO, LIBRE]) {
+    await falla(quien, 'select public.estadisticas_plataforma()', /permiso/);
+    await falla(quien, 'select public.en_vivo()', /permiso/);
+  }
+  for (const quien of [JEFE, SUPER]) {
+    await falla(quien, 'select public.eliminar_empresa(2)', /permission denied/); // solo el servidor
+    await falla(quien, 'select * from public.auditoria_plataforma', /permission denied/);
+  }
+  // Borrar una empresa se lleva a su equipo, ofertas y datos, y no toca a las demás.
+  await db.exec('begin');
+  await db.query('select public.eliminar_empresa(1)');
+  assert.deepStrictEqual((await admin('select nombre from public.perfiles order by nombre')).map((p) => p.nombre), ['libre', 'otro', 'super']);
+  assert.strictEqual((await admin('select * from public.empresas')).length, 1);
+  assert.strictEqual((await admin('select * from public.turnos where empresa_id = 1')).length, 0);
+  await db.exec('rollback');
+  await db.exec(leer('reversas', 'superadmin_gestion.sql'));
+  await db.exec(leer('migrations', migraciones.find((m) => m.endsWith('superadmin_gestion.sql'))));
+
   await db.exec(`update public.perfiles set activo = false where id = '${SUPER}'`);
   await falla(SUPER, 'select public.todas_las_cuentas()', /permiso/); // desactivado, sin acceso
 

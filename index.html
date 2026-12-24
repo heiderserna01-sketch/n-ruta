@@ -286,15 +286,37 @@
     <div class="mando-cabeza">
       <div>
         <h2>Plataforma</h2>
-        <p class="ayuda">Todas las cuentas de N-ruta: empresas con su equipo e independientes. Solo lectura.</p>
+        <p class="ayuda">Todas las cuentas de N-ruta: cuentas, estadísticas y mensajeros en turno.</p>
       </div>
       <div class="filtros">
         <input id="plataforma-busca" type="search" placeholder="Buscar por nombre, correo, ciudad…" aria-label="Buscar cuentas" autocomplete="off">
         <button type="button" id="plataforma-actualizar" class="secundario">Actualizar</button>
       </div>
     </div>
+    <div class="segmentos" id="plataforma-secciones">
+      <button type="button" data-seccion="cuentas" class="activa">Cuentas</button>
+      <button type="button" data-seccion="estadisticas">Estadísticas</button>
+      <button type="button" data-seccion="vivo">En vivo</button>
+      <button type="button" data-seccion="registro">Registro</button>
+    </div>
     <p id="plataforma-estado" class="error" role="alert"></p>
-    <div id="plataforma"></div>
+    <div id="plataforma" data-panel="cuentas"></div>
+    <div id="plataforma-estadisticas" data-panel="estadisticas" hidden></div>
+    <div data-panel="vivo" hidden>
+      <div id="plataforma-mapa"></div>
+      <div id="plataforma-vivos"></div>
+    </div>
+    <div id="plataforma-registro" data-panel="registro" hidden></div>
+    <dialog id="plataforma-dialogo">
+      <form id="form-plataforma">
+        <h3 id="plataforma-titulo"></h3>
+        <p class="ayuda" id="plataforma-mensaje"></p>
+        <div id="plataforma-campos"></div>
+        <button id="plataforma-aceptar">Aceptar</button>
+        <button type="button" id="plataforma-cancelar" class="secundario">Cancelar</button>
+        <p class="error" role="alert"></p>
+      </form>
+    </dialog>
   </main>
 
   <main id="vista-historial" class="centrado" hidden>

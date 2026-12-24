@@ -51,14 +51,14 @@ Si una versión necesita una migración nueva, aplícala antes de publicar. La d
 
 El dashboard del independiente (`20261222190000_progreso_independiente.sql`) guarda sus entregas sin empresa y sus rutas, y solo él las ve. También solo agrega; se deshace con `supabase/reversas/progreso.sql`, que **borra** las rutas guardadas y las entregas de independientes.
 
-**Super admin** (`20261222210000_superadmin.sql`): una cuenta con permiso en `public.superadmins` ve la pestaña *Plataforma* con todas las cuentas (solo lectura, sin ubicaciones ni direcciones). El permiso solo se da desde la base, nunca desde la app; la cuenta conserva su rol:
+**Super admin** (`20261222210000_superadmin.sql`): una cuenta con permiso en `public.superadmins` ve la pestaña *Plataforma*: todas las cuentas (editar, restablecer contraseña, desactivar y eliminar cuentas o empresas), estadísticas, mensajeros en turno en el mapa (nunca direcciones de entrega) y el registro de esas acciones. Requiere además `20261224150000_superadmin_gestion.sql` y la función `cuentas` publicada. El permiso solo se da desde la base, nunca desde la app; la cuenta conserva su rol:
 
 ```sql
 insert into public.superadmins (usuario_id) select id from public.perfiles where correo = 'correo@del.superadmin';
 -- quitarlo: delete from public.superadmins where usuario_id = (select id from public.perfiles where correo = 'correo@del.superadmin');
 ```
 
-Se deshace con `supabase/reversas/superadmin.sql` (borra solo los permisos).
+Se deshace con `supabase/reversas/superadmin_gestion.sql` (gestión y estadísticas) y `supabase/reversas/superadmin.sql` (borra solo los permisos).
 
 ```
 node prueba.js

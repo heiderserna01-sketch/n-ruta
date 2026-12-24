@@ -15,7 +15,7 @@ const SITIO = (Deno.env.get('SITIO_URL') ?? 'https://heiderserna01-sketch.github
 // Las cuentas de la prueba automática (prueba-supabase.js) usan este dominio, que no existe: no se verifica ni recibe correos.
 const DOMINIO_PRUEBAS = 'prueba-nruta.co';
 // Versión (fecha) de privacidad.html: se guarda con cada autorización como prueba.
-const POLITICA = '2026-12-24';
+const POLITICA = '2026-12-24.2';
 const ZONAS = ['Norte', 'Sur', 'Oriente', 'Occidente'];
 const VEHICULOS = ['Moto', 'Carro', 'Bicicleta'];
 
@@ -230,6 +230,91 @@ async function editar(yo: { empresa_id: number }, d: Record<string, unknown>) {
   if (d.activo === false) await admin.from('posiciones').delete().eq('usuario_id', m.id);
 }
 
+// ---- Super admin: gestión de cuentas de toda la plataforma ----
+async function superDe(req: Request) {
+  const token = req.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
+  const { data } = await admin.auth.getUser(token);
+  exigir(data.user, 'Inicia sesión.', 401);
+  const { data: yo } = await admin.from('perfiles').select('id, correo, activo').eq('id', data.user.id).single();
+  const { data: permiso } = await admin.from('superadmins').select('usuario_id').eq('usuario_id', data.user.id).maybeSingle();
+  exigir(yo?.activo && permiso, 'No tienes permiso.', 403);
+  return yo;
+}
+
+// Ninguna acción recae sobre un super admin (ni sobre uno mismo): ese permiso solo se maneja desde la base.
+async function cuentaAjena(id: unknown) {
+  const uid = texto(id, 'cuenta');
+  const { data: p } = await admin.from('perfiles').select('id, correo, rol').eq('id', uid).maybeSingle();
+  exigir(p, 'Cuenta no encontrada.', 404);
+  const { data: permiso } = await admin.from('superadmins').select('usuario_id').eq('usuario_id', uid).maybeSingle();
+  exigir(!permiso, 'Las cuentas de super admin no se modifican desde la app.', 403);
+  return p;
+}
+
+// Borrar no tiene vuelta atrás: se pide de nuevo la contraseña del super admin.
+async function confirmarClave(correo: string, valor: unknown) {
+  exigir(typeof valor === 'string' && valor, 'Escribe tu contraseña.');
+  const verificador = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await verificador.auth.signInWithPassword({ email: correo, password: valor });
+  exigir(!error, 'La contraseña no es correcta.', 403);
+}
+
+async function registrarAccion(actor: string, accion: string, objetivo: string) {
+  const r = await admin.from('auditoria_plataforma').insert({ actor, accion, objetivo });
+  if (r.error) console.error(r.error);
+}
+
+async function plataforma(req: Request, d: Record<string, unknown>) {
+  const yo = await superDe(req);
+
+  if (d.accion === 'plataforma-eliminar-empresa') {
+    const id = Number(d.empresa);
+    exigir(Number.isInteger(id), 'Empresa no válida.');
+    const { data: e } = await admin.from('empresas').select('nombre').eq('id', id).maybeSingle();
+    exigir(e, 'Empresa no encontrada.', 404);
+    await confirmarClave(yo.correo, d.miClave);
+    const r = await admin.rpc('eliminar_empresa', { p_empresa: id });
+    if (r.error) throw r.error;
+    return await registrarAccion(yo.correo, 'Eliminó la empresa', e.nombre);
+  }
+
+  const p = await cuentaAjena(d.id);
+
+  if (d.accion === 'plataforma-eliminar') {
+    exigir(p.rol !== 'admin', 'Para quitar a un administrador elimina su empresa.');
+    await confirmarClave(yo.correo, d.miClave);
+    const r = await admin.auth.admin.deleteUser(p.id);
+    if (r.error) throw r.error;
+    return await registrarAccion(yo.correo, 'Eliminó la cuenta', p.correo);
+  }
+
+  exigir(d.accion === 'plataforma-editar', 'No encontrado.', 404);
+  // Todo se valida antes de cambiar algo.
+  const cambios: Record<string, unknown> = {};
+  if (d.nombre !== undefined) cambios.nombre = texto(d.nombre, 'nombre');
+  if (d.telefono !== undefined) cambios.telefono = texto(d.telefono, 'teléfono', 30);
+  if (d.ciudad !== undefined) cambios.ciudad = texto(d.ciudad, 'ciudad');
+  if (d.activo !== undefined) cambios.activo = Boolean(d.activo);
+  const acceso: Record<string, unknown> = {};
+  if (d.clave !== undefined) acceso.password = clave(d.clave);
+  if (d.activo !== undefined) acceso.ban_duration = d.activo ? 'none' : '876000h';
+  if (Object.keys(acceso).length) {
+    const r = await admin.auth.admin.updateUserById(p.id, acceso);
+    if (r.error) throw r.error;
+  }
+  if (Object.keys(cambios).length) {
+    const r = await admin.from('perfiles').update(cambios).eq('id', p.id);
+    if (r.error) throw r.error;
+  }
+  if (d.activo === false) await admin.from('posiciones').delete().eq('usuario_id', p.id);
+  const hecho = d.clave !== undefined ? 'Cambió la contraseña'
+    : d.activo !== undefined ? (d.activo ? 'Reactivó la cuenta' : 'Desactivó la cuenta')
+    : 'Editó los datos';
+  await registrarAccion(yo.correo, hecho, p.correo);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const responder = (cuerpo: unknown, status = 200) => Response.json(cuerpo, { status, headers: CORS });
@@ -243,6 +328,7 @@ Deno.serve(async (req) => {
       const yo = await jefeDe(req);
       await crearUsuario(d, 'mensajero', yo.empresa_id, yo.ciudad);
     } else if (d.accion === 'editar-mensajero') await editar(await jefeDe(req), d);
+    else if (String(d.accion).startsWith('plataforma-')) await plataforma(req, d);
     else throw new Fallo(404, 'No encontrado.');
     return responder({ ok: true });
   } catch (e) {

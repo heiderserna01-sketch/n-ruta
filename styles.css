@@ -208,7 +208,7 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 .progreso .indicadores { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); grid-column: 1 / -1; }
 .progreso .indicador:first-child { grid-column: auto; }
 .progreso .mando-abajo { margin-top: 0; }
-.cuenta-fila { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+.cuenta-fila { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borde); }
 .cuenta-fila:last-child { border-bottom: 0; }
 .cuenta-fila[hidden] { display: none; }
 .cuenta-fila small { color: var(--tenue); }
@@ -219,6 +219,14 @@ li.entregada .hallado, li.entregada .aviso, li.entregada .orden { display: none;
 .empresa-cuenta { padding: 0 14px; }
 .empresa-cuenta summary { padding: 14px 0; cursor: pointer; }
 .empresa-cuenta[hidden] { display: none; }
+.cuenta-acciones { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.cuenta-acciones button, .empresa-cuenta > button { width: auto; margin: 0; padding: 6px 12px; font-size: .75rem; }
+.empresa-cuenta > button { margin: 10px 0 14px; }
+button.peligro { background: var(--mal); color: #fff; }
+#plataforma-secciones { width: max-content; max-width: 100%; margin-bottom: 12px; }
+#plataforma-mapa { height: 55vh; min-height: 280px; margin-bottom: 12px; border-radius: 16px; isolation: isolate; background: var(--suave); }
+#plataforma-dialogo { width: min(420px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--borde); border-radius: 16px; background: var(--superficie); color: var(--texto); box-shadow: var(--sombra); }
+#plataforma-dialogo::backdrop { background: #0009; }
 .filtros input[type=search] { width: 260px; max-width: 100%; margin: 0; }
 .filtros .secundario { width: auto; margin: 0; }
 .dato-fila { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--borde); font-size: .9rem; }

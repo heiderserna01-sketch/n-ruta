@@ -101,6 +101,17 @@ async function pedir(metodo, url, datos = {}) {
     }
     case 'GET cuentas':
       return resultado(sb.rpc('todas_las_cuentas'));
+    case 'GET estadisticas':
+      return resultado(sb.rpc('estadisticas_plataforma'));
+    case 'GET en-vivo':
+      return resultado(sb.rpc('en_vivo'));
+    case 'PATCH cuentas :id':
+      if (datos.clave !== undefined) validarClave(datos.clave);
+      return funcion({ ...datos, id, accion: 'plataforma-editar' });
+    case 'DELETE cuentas :id':
+      return funcion({ ...datos, id, accion: 'plataforma-eliminar' });
+    case 'DELETE empresas :id':
+      return funcion({ ...datos, empresa: id, accion: 'plataforma-eliminar-empresa' });
     case 'POST clave': {
       const yo = await miPerfil();
       await entrarCon(yo.correo, datos.actual).catch(() => { throw new Error('La contraseña actual no es correcta.'); });
