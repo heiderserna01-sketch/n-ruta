@@ -4,7 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PUBLICOS = ['index.html', 'styles.css', 'config.js', 'logic.js', 'datos.js', 'nativo.js', 'historial.js', 'tablero.js', 'progreso.js', 'plataforma.js', 'animo.js', 'navegar.js', 'salida.js', 'turno.js', 'sonido.js', 'pendientes.js', 'rutaviva.js', 'rutasvivas.js', 'mihistorial.js', 'app.js', 'cuenta.js', 'equipo.js', 'contratos.js', 'img/favicon.png', 'img/icono-180.png', 'img/logo.png', 'img/marca.png'];
+const PUBLICOS = ['index.html', 'privacidad.html', 'styles.css', 'config.js', 'logic.js', 'datos.js', 'nativo.js', 'historial.js', 'tablero.js', 'progreso.js', 'plataforma.js', 'animo.js', 'navegar.js', 'salida.js', 'turno.js', 'sonido.js', 'pendientes.js', 'rutaviva.js', 'rutasvivas.js', 'mihistorial.js', 'app.js', 'cuenta.js', 'equipo.js', 'contratos.js', 'img/favicon.png', 'img/icono-180.png', 'img/logo.png', 'img/marca.png'];
 const TIPOS = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' };
 const puerto = Number(process.env.PORT) || 5173;
 

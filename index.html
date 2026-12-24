@@ -115,6 +115,7 @@
       </label>
       <label>Correo <input name="correo" type="email" required autocomplete="username"></label>
       <label>Contraseña (mínimo 8, sin números seguidos como 12345) <input name="clave" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="autoriza"><input type="checkbox" name="autoriza" required><span>Autorizo el tratamiento de mis datos, incluido su envío a proveedores fuera de Colombia, según la <a href="https://heiderserna01-sketch.github.io/n-ruta/privacidad.html" target="_blank" rel="noopener">política de datos</a>.</span></label>
       <button>Registrarme</button>
       <button type="button" class="secundario" data-ver="form-entrar">Ya tengo cuenta</button>
       <p class="error" role="alert"></p>
@@ -130,7 +131,7 @@
         <p class="ayuda" id="turno-horario"></p>
         <p id="turno-estado" role="status">Consultando tu turno…</p>
         <button type="button" id="turno-ingreso" hidden>Marcar ingreso</button>
-        <p class="ayuda" id="turno-aviso" hidden>Al marcar ingreso autorizas que tu empresa vea tu ubicación hasta que termine el turno.</p>
+        <p class="ayuda" id="turno-aviso" hidden>Al marcar ingreso autorizas que tu empresa vea tu ubicación hasta que termine el turno, y el tratamiento de tus datos según la <a href="https://heiderserna01-sketch.github.io/n-ruta/privacidad.html" target="_blank" rel="noopener">política de datos</a>.</p>
         <button type="button" id="turno-salida" class="secundario" hidden>Marcar salida</button>
         <p class="ayuda" id="ubicacion-estado"></p>
         <p class="ayuda" id="turno-abierto-aviso" hidden>Deja N-ruta abierta y en pantalla: si la cierras, bloqueas el celular o pasas a otra app, la ubicación se pausa y tu empresa lo ve.</p>
@@ -308,6 +309,7 @@
       <h2>Mi cuenta</h2>
       <p class="ayuda" id="cuenta-quien"></p>
       <button type="button" id="cerrar-sesion" class="secundario"><svg class="icono" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
+      <p class="ayuda legal">Lee la <a href="https://heiderserna01-sketch.github.io/n-ruta/privacidad.html" target="_blank" rel="noopener">política de datos</a>.</p>
     </div>
     <form id="form-clave" class="tarjeta">
       <h2>Cambiar contraseña</h2>

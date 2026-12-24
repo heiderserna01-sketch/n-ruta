@@ -14,6 +14,8 @@ const CORS = {
 const SITIO = (Deno.env.get('SITIO_URL') ?? 'https://heiderserna01-sketch.github.io/n-ruta/').replace(/\/?$/, '/');
 // Las cuentas de la prueba automática (prueba-supabase.js) usan este dominio, que no existe: no se verifica ni recibe correos.
 const DOMINIO_PRUEBAS = 'prueba-nruta.co';
+// Versión (fecha) de privacidad.html: se guarda con cada autorización como prueba.
+const POLITICA = '2026-12-24';
 const ZONAS = ['Norte', 'Sur', 'Oriente', 'Occidente'];
 const VEHICULOS = ['Moto', 'Carro', 'Bicicleta'];
 
@@ -136,7 +138,12 @@ async function crearUsuario(d: Record<string, unknown>, rol: string, empresaId: 
     rol,
     empresa_id: empresaId,
   };
-  const { data, error } = await admin.auth.admin.createUser({ email: correo, password: clave(d.clave), email_confirm: true });
+  // La autorización la marca la persona al registrarse; la app de Android anterior aún no la envía.
+  const autorizo = rol !== 'mensajero' && d.autoriza === 'on';
+  const { data, error } = await admin.auth.admin.createUser({
+    email: correo, password: clave(d.clave), email_confirm: true,
+    ...(autorizo ? { app_metadata: { politica: { version: POLITICA, fecha: new Date().toISOString() } } } : {}),
+  });
   if (error) {
     exigir(error.code !== 'email_exists', 'Ese correo ya está registrado.', 409);
     throw new Fallo(400, 'No se pudo crear la cuenta. Revisa el correo y la contraseña.');
